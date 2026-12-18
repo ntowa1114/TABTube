@@ -1,7 +1,13 @@
-import { addInstrumentsSchema, createVideoSchema, updateVideoSchema } from '@tabtube/shared';
+import {
+  addInstrumentsSchema,
+  createReportSchema,
+  createVideoSchema,
+  updateVideoSchema,
+} from '@tabtube/shared';
 import { Hono } from 'hono';
 import { requireUser, type AppEnv } from '../auth';
 import { addInstruments, createVideo, getVideo, updateVideo } from '../services/library';
+import { createReport } from '../services/reports';
 import { body, youtubeIdParam } from '../validate';
 
 export const videoRoutes = new Hono<AppEnv>()
@@ -26,4 +32,9 @@ export const videoRoutes = new Hono<AppEnv>()
       const { instruments } = c.req.valid('json');
       return c.json(await addInstruments(c.var.deps, youtubeId, instruments, c.var.user!));
     },
-  );
+  )
+  .post('/:youtubeId/reports', requireUser, youtubeIdParam, body(createReportSchema), async (c) => {
+    const { youtubeId } = c.req.valid('param');
+    await createReport(c.var.deps, c.var.user!, youtubeId, c.req.valid('json'));
+    return c.body(null, 201);
+  });

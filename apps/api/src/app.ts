@@ -3,6 +3,7 @@ import { identify, type AppEnv } from './auth';
 import type { Deps } from './deps';
 import type { Config } from './env';
 import { HttpError } from './errors';
+import { adminRoutes } from './routes/admin';
 import { meRoutes } from './routes/me';
 import { playlistRoutes } from './routes/playlists';
 import { userDataRoutes } from './routes/user-data';
@@ -33,6 +34,7 @@ export function createApp(config: Config, deps: Deps) {
     .route('/me', userDataRoutes)
     .route('/videos', videoRoutes)
     .route('/playlists', playlistRoutes)
+    .route('/admin', adminRoutes)
     .route('/youtube', youtubeRoutes);
 
   return routes;

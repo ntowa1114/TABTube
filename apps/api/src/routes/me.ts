@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { requireUser, type AppEnv } from '../auth';
+import { deleteAccount } from '../services/account';
 import { listMyPlaylists } from '../services/playlists';
 
 /**
@@ -10,6 +11,10 @@ export const meRoutes = new Hono<AppEnv>()
   .get('/', requireUser, (c) => {
     const user = c.var.user!;
     return c.json({ sub: user.sub, isAdmin: user.isAdmin });
+  })
+  .delete('/', requireUser, async (c) => {
+    await deleteAccount(c.var.deps, c.var.user!);
+    return c.body(null, 204);
   })
   .get('/playlists', requireUser, async (c) => {
     return c.json({ items: await listMyPlaylists(c.var.deps, c.var.user!) });

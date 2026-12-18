@@ -6,6 +6,8 @@ export interface Config {
   /** SSM のパラメータ名（Lambda）。ローカルでは YOUTUBE_API_KEY を直接使える */
   youtubeApiKeyParam?: string;
   youtubeApiKey?: string;
+  /** 通報を知らせる SNS トピック。なければログに出すだけ */
+  alertTopicArn?: string;
   /** DynamoDB Local などに向けるとき */
   dynamodbEndpoint?: string;
 }
@@ -24,6 +26,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     userPoolClientId: get('USER_POOL_CLIENT_ID'),
     youtubeApiKeyParam: env.YOUTUBE_API_KEY_PARAM || undefined,
     youtubeApiKey: env.YOUTUBE_API_KEY || undefined,
+    alertTopicArn: env.ALERT_TOPIC_ARN || undefined,
     dynamodbEndpoint: env.DYNAMODB_ENDPOINT || undefined,
   };
 }

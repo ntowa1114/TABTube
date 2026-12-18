@@ -70,23 +70,39 @@ export function videoId(n: number): string {
 export function createTestApp(db: Db | null) {
   const youtube = new FakeYouTube();
   let clock = Date.parse('2026-12-18T00:00:00Z');
+  const notifications: { subject: string; message: string }[] = [];
+  const deletedUsers: { sub: string; username?: string }[] = [];
   const deps: Deps = {
     db: db ?? { doc: undefined as never, table: 'unused' },
     youtube,
+    notifier: {
+      notify: async (subject, message) => {
+        notifications.push({ subject, message });
+      },
+    },
+    users: {
+      deleteUser: async (user) => {
+        deletedUsers.push({ sub: user.sub, username: user.username });
+      },
+    },
     now: () => new Date((clock += 1000)),
     newId: testId,
   };
   const app = createApp(config, deps);
 
   /** API Gateway の JWT オーソライザーを通ったことにしてリクエストする */
-  function as(sub: string | null, opts: { admin?: boolean } = {}) {
+  function as(sub: string | null, opts: { admin?: boolean; username?: string } = {}) {
     const env = sub
       ? {
           event: {
             requestContext: {
               authorizer: {
                 jwt: {
-                  claims: { sub, ...(opts.admin ? { 'cognito:groups': '[admin]' } : {}) },
+                  claims: {
+                    sub,
+                    ...(opts.admin ? { 'cognito:groups': '[admin]' } : {}),
+                    ...(opts.username ? { username: opts.username } : {}),
+                  },
                   scopes: [],
                 },
               },
@@ -118,5 +134,5 @@ export function createTestApp(db: Db | null) {
     clock += ms;
   };
 
-  return { app, deps, youtube, as, advance };
+  return { app, deps, youtube, as, advance, notifications, deletedUsers };
 }

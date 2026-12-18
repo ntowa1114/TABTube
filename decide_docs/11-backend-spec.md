@@ -85,7 +85,7 @@ TABTube/
 | 再生履歴 | `USER#{sub}` | `HIST#{youtubeId}` | instrument, openedAt, positionSec | — |
 | 練習ログ（フェーズ3） | `USER#{sub}` | `LOG#{yyyy-mm-dd}#{youtubeId}` | seconds, maxRate | — |
 | 通報（1人1件） | `REPORT#{youtubeId}` | `BY#{sub}` | reason, note, createdAt | — |
-| 通報のまとめ | `REPORT#{youtubeId}` | `SUMMARY` | count, reasons{理由: 件数}, firstAt, lastAt, state(`open`/`closed`) | `REPORTS#open` / `{lastAt}`（未処理の一覧用。閉じたら属性を消す） |
+| 通報のまとめ | `REPORT#{youtubeId}` | `SUMMARY` | count, `r_{理由}`（理由ごとの件数。API では `reasons{理由: 件数}` で返す）, firstAt, lastAt, state(`open`/`closed`), closedAt | `REPORTS#open` / `{lastAt}`（未処理の一覧用。閉じたら属性を消す） |
 | YouTube検索キャッシュ | `YTQ#{正規化した検索語}#{tab:0/1}` | `RESULT` | items[], ttl（24時間） | — |
 | 検索回数 | `USER#{sub}` | `QUOTA#{yyyy-mm-dd}` | count, ttl（2日） | — |
 

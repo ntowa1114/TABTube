@@ -87,6 +87,42 @@ export const createReportSchema = z.object({
   note: memoSchema.optional(),
 });
 
+// ---- 管理 -------------------------------------------------------------------
+
+/** 管理者だけが変えられる状態（unavailable は再取得ジョブが決める） */
+export const adminVideoStatusSchema = z.enum(['active', 'hidden']);
+
+export const adminUpdateVideoSchema = z
+  .object({
+    songTitle: songTitleSchema,
+    artist: artistRefSchema,
+    instruments: instrumentsSchema,
+    status: adminVideoStatusSchema,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, '変更する項目がありません');
+export type AdminUpdateVideoInput = z.infer<typeof adminUpdateVideoSchema>;
+
+export const adminVideosQuerySchema = z.object({
+  q: text(0, 100).optional(),
+  status: videoStatusSchema.optional(),
+});
+
+export const updateArtistSchema = z
+  .object({
+    name: artistNameSchema,
+    kana: text(0, 100),
+    aliases: z.array(artistNameSchema).max(10),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, '変更する項目がありません');
+export type UpdateArtistInput = z.infer<typeof updateArtistSchema>;
+
+/** from を into にまとめる（from は消える） */
+export const mergeArtistsSchema = z
+  .object({ fromId: ulidSchema, intoId: ulidSchema })
+  .refine((v) => v.fromId !== v.intoId, '同じアーティストはまとめられません');
+
 // ---- プレイリスト -----------------------------------------------------------
 
 export const PLAYLIST_LIMIT = 50;

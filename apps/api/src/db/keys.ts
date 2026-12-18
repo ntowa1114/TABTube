@@ -22,6 +22,9 @@ export const keys = {
   }),
   youtubeSearch: (norm: string, tab: '0' | '1') => ({ PK: `YTQ#${norm}#${tab}`, SK: 'RESULT' }),
   searchQuota: (sub: string, date: string) => ({ PK: `USER#${sub}`, SK: `QUOTA#${date}` }),
+  report: (youtubeId: string, sub: string) => ({ PK: `REPORT#${youtubeId}`, SK: `BY#${sub}` }),
+  reportSummary: (youtubeId: string) => ({ PK: `REPORT#${youtubeId}`, SK: 'SUMMARY' }),
+  openReportsGsi: 'REPORTS#open',
   creatorGsi: (sub: string, createdAt: string) => ({
     GSI1PK: `CREATOR#${sub}`,
     GSI1SK: createdAt,
