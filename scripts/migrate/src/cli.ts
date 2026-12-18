@@ -239,22 +239,19 @@ async function apply(stage: string, wcu: number, endpoint?: string) {
   const writer = createWriter(`tabtube-${stage}`, { endpoint, writesPerSecond: wcu });
   console.log(`書き込み先：${writer.table}`);
 
+  const existing = await writer.scanExisting();
+  console.log(`既存の項目：${existing.size}件`);
   // 登録者がいる動画（新アプリで登録されたもの）は上書きしない
-  const existingVideos = await writer.getExisting(
-    data.videos.map((v) => ({ PK: `VIDEO#${v.youtubeId}`, SK: 'META' })),
-    'PK, SK, createdBy',
-  );
   const skipped = new Set(
-    [...existingVideos.values()].filter((v) => v.createdBy !== 'migration').map((v) => v.PK),
+    [...existing.values()]
+      .filter((v) => v.PK.startsWith('VIDEO#') && v.SK === 'META' && v.createdBy !== 'migration')
+      .map((v) => v.PK),
   );
   // お気に入り数はすでにあれば残す
-  const existingStats = await writer.getExisting(
-    data.videos.map((v) => ({ PK: `VIDEO#${v.youtubeId}`, SK: 'STATS' })),
-    'PK, SK',
-  );
+  const existingStats = existing;
   // 名前の索引が他のアーティストを指していたら止める
   const nameItems = data.artists.flatMap(artistNameItems);
-  const existingNames = await writer.getExisting(nameItems, 'PK, SK, artistId');
+  const existingNames = existing;
   const nameConflicts = nameItems.filter((n) => {
     const cur = existingNames.get(existingKey(n));
     return cur && cur.artistId !== n.artistId;
