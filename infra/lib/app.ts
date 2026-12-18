@@ -3,6 +3,7 @@ import { AccountStack } from './account-stack';
 import { ApiStack } from './api-stack';
 import { AuthStack } from './auth-stack';
 import { DataStack } from './data-stack';
+import { JobsStack } from './jobs-stack';
 import { isStage, REGION } from './config';
 import { OpsStack } from './ops-stack';
 import { WebStack } from './web-stack';
@@ -78,6 +79,15 @@ export function buildApp(options: BuildAppOptions = {}): App {
     description: `TABTube ${stage}: HTTP API and Lambda`,
   });
 
+  const jobs = new JobsStack(app, `tabtube-${stage}-jobs`, {
+    env,
+    stage,
+    table: data.table,
+    catalogBucket: data.catalogBucket,
+    alertTopic: ops.alertTopic,
+    description: `TABTube ${stage}: scheduled jobs (catalog)`,
+  });
+
   const web = new WebStack(app, `tabtube-${stage}-web`, {
     env,
     stage,
@@ -89,6 +99,6 @@ export function buildApp(options: BuildAppOptions = {}): App {
   });
 
   Tags.of(app).add('app', 'tabtube');
-  for (const stack of [ops, data, auth, api, web]) Tags.of(stack).add('stage', stage);
+  for (const stack of [ops, data, auth, api, jobs, web]) Tags.of(stack).add('stage', stage);
   return app;
 }
