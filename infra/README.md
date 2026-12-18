@@ -64,6 +64,14 @@ pnpm --filter @tabtube/infra cdk deploy -c stage=dev 'tabtube-dev-*'
 
 デプロイ後、AWS から「Subscription Confirmation」のメールが届くので、リンクを押して購読を有効にします。
 
+## 自動デプロイ（GitHub Actions）
+
+`main` にマージすると `.github/workflows/deploy.yml` が dev にデプロイします（lint・型チェック・テスト → Web の書き出し → `cdk deploy 'tabtube-dev-*'` → 動作確認）。
+
+- AWS へは OIDC で `tabtube-github-deploy` ロールを引き受ける（アクセスキーは保存しない）。ロールの ARN はリポジトリの変数 `AWS_DEPLOY_ROLE_ARN`
+- 通知先のメールアドレスはリポジトリのシークレット `TABTUBE_ALERT_EMAIL`
+- GitHub Environments の `dev` を使う。`tabtube-account` は自動デプロイしない（変更したら手元から）
+
 ## 確認
 
 ```bash

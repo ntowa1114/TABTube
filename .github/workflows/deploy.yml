@@ -1,0 +1,66 @@
+name: Deploy
+
+# main にマージされたら dev にデプロイする。prod は P6 で、承認付きのジョブとして足す
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # デプロイは途中で止めない（順番に実行する）
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy-dev:
+    name: dev にデプロイ
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write # OIDC で AWS のロールを引き受ける
+    env:
+      AWS_REGION: ap-northeast-1
+      # 予算アラート・エラー通知の送り先（未設定だと購読が消えるので必須）
+      TABTUBE_ALERT_EMAIL: ${{ secrets.TABTUBE_ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - name: 通知先が設定されているか確認
+        run: test -n "$TABTUBE_ALERT_EMAIL" || (echo "secrets.TABTUBE_ALERT_EMAIL がありません" && exit 1)
+
+      - name: Web を書き出す
+        run: pnpm --filter @tabtube/web build
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      - name: CDK でデプロイ
+        working-directory: infra
+        run: pnpm cdk deploy -c stage=dev 'tabtube-dev-*' --require-approval never --progress events
+
+      - name: 動作確認
+        run: |
+          url=$(aws cloudformation describe-stacks --stack-name tabtube-dev-web \
+            --query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text)
+          echo "Web: $url"
+          curl -fsS "$url/" > /dev/null
+          curl -fsS "$url/home/" > /dev/null
+          curl -fsS "$url/api/v1/health" | grep -q '"ok":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/me")" = 401
