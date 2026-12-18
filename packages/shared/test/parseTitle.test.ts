@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { extractInstruments, isTabTitle, parseTitle } from '../src';
+
+describe('parseTitle：旧 import_videos.js の形式（【TAB譜】曲名/アーティスト名【楽器】）', () => {
+  it('ギター', () => {
+    expect(parseTitle('【TAB譜】マリーゴールド/あいみょん【ギター】')).toEqual({
+      songTitle: 'マリーゴールド',
+      artistName: 'あいみょん',
+      instruments: ['guitar'],
+    });
+  });
+
+  it('全角スラッシュと、ギター・ベース両方', () => {
+    expect(parseTitle('【TAB譜】マリーゴールド／あいみょん【ギター・ベース】')).toEqual({
+      songTitle: 'マリーゴールド',
+      artistName: 'あいみょん',
+      instruments: ['guitar', 'bass'],
+    });
+  });
+});
+
+describe('parseTitle：旧 import_videos_flex.js の形式', () => {
+  it('アーティスト「曲名」', () => {
+    expect(parseTitle('【TAB】米津玄師「Lemon」ベース')).toEqual({
+      songTitle: 'Lemon',
+      artistName: '米津玄師',
+      instruments: ['bass'],
+    });
+  });
+
+  it('曲名 / アーティスト ＋ 後ろの余計な語', () => {
+    expect(parseTitle('【ベースTAB】 夜に駆ける / YOASOBI bass cover')).toEqual({
+      songTitle: '夜に駆ける',
+      artistName: 'YOASOBI',
+      instruments: ['bass'],
+    });
+  });
+
+  it('日本語のアーティスト名の後ろの英語表記を削る', () => {
+    expect(parseTitle('【TABS】Lemon / 米津玄師 Kenshi Yonezu【Guitar】')).toEqual({
+      songTitle: 'Lemon',
+      artistName: '米津玄師',
+      instruments: ['guitar'],
+    });
+  });
+
+  it('「弾いてみた」などの語より後ろを削る', () => {
+    expect(parseTitle('【TAB譜付】怪獣の花唄 / Vaundy ギター 弾いてみた')).toEqual({
+      songTitle: '怪獣の花唄',
+      artistName: 'Vaundy',
+      instruments: ['guitar'],
+    });
+  });
+
+  it('スラッシュが鍵括弧より前なら、スラッシュで分ける', () => {
+    expect(parseTitle('【TAB】ドライフラワー / 優里「弾いてみた」【ギター】')).toMatchObject({
+      songTitle: 'ドライフラワー',
+    });
+  });
+
+  it('鍵括弧がスラッシュより前なら、アーティスト「曲名」として扱う', () => {
+    expect(parseTitle('【TAB】ずっと真夜中でいいのに。「秒針を噛む」 / ベース')).toMatchObject({
+      songTitle: '秒針を噛む',
+      artistName: 'ずっと真夜中でいいのに。',
+    });
+  });
+});
+
+describe('parseTitle：旧 import_videos_flex_rev.js の形式', () => {
+  it('アーティスト / 曲名（slashOrder: artist-song）', () => {
+    expect(
+      parseTitle('【TAB譜】YOASOBI / アイドル【ベース】', { slashOrder: 'artist-song' }),
+    ).toEqual({ songTitle: 'アイドル', artistName: 'YOASOBI', instruments: ['bass'] });
+  });
+
+  it('アーティスト - 曲名', () => {
+    expect(parseTitle('【Bass TAB】 Muse - Hysteria')).toEqual({
+      songTitle: 'Hysteria',
+      artistName: 'Muse',
+      instruments: ['bass'],
+    });
+  });
+
+  it('アーティスト「曲名」は順番の指定に関係なく同じ', () => {
+    expect(parseTitle('【TAB】米津玄師「Lemon」ベース', { slashOrder: 'artist-song' })).toEqual(
+      parseTitle('【TAB】米津玄師「Lemon」ベース'),
+    );
+  });
+});
+
+describe('parseTitle：既存のアーティストで順番を決める', () => {
+  const known = new Set(['YOASOBI', 'Muse']);
+  const isKnownArtist = (name: string) => known.has(name);
+
+  it('左が既存のアーティストなら アーティスト / 曲名', () => {
+    expect(parseTitle('【TAB】YOASOBI / アイドル【ギター】', { isKnownArtist })).toMatchObject({
+      songTitle: 'アイドル',
+      artistName: 'YOASOBI',
+    });
+  });
+
+  it('右が既存のアーティストなら 曲名 / アーティスト（slashOrder より優先）', () => {
+    expect(
+      parseTitle('【TAB】アイドル / YOASOBI【ギター】', {
+        isKnownArtist,
+        slashOrder: 'artist-song',
+      }),
+    ).toMatchObject({ songTitle: 'アイドル', artistName: 'YOASOBI' });
+  });
+
+  it('ハイフンでも右が既存なら 曲名 - アーティスト', () => {
+    expect(parseTitle('【TAB】Hysteria - Muse', { isKnownArtist })).toMatchObject({
+      songTitle: 'Hysteria',
+      artistName: 'Muse',
+    });
+  });
+});
+
+describe('parseTitle：解析できないとき', () => {
+  it('区切りがなければ null', () => {
+    expect(parseTitle('【TAB】ただのタイトル ギター')).toBeNull();
+  });
+
+  it('片方が空なら null', () => {
+    expect(parseTitle('【TAB】 / あいみょん【ギター】')).toBeNull();
+  });
+
+  it('楽器がなくても曲名とアーティストは返す（登録シートで選ぶ）', () => {
+    expect(parseTitle('マリーゴールド / あいみょん')).toEqual({
+      songTitle: 'マリーゴールド',
+      artistName: 'あいみょん',
+      instruments: [],
+    });
+  });
+});
+
+describe('isTabTitle・extractInstruments', () => {
+  it.each([
+    ['【TAB譜】a/b【ギター】', true],
+    ['【ベースTAB】a/b', true],
+    ['【tabs】a/b', true],
+    ['a/b TAB', false],
+    ['【弾いてみた】a/b', false],
+  ])('%s → %s', (title, expected) => {
+    expect(isTabTitle(title)).toBe(expected);
+  });
+
+  it('楽器は表示順で、重複なし', () => {
+    expect(extractInstruments('Bass ギター guitar ドラム ピアノ')).toEqual([
+      'guitar',
+      'bass',
+      'drums',
+      'keyboard',
+    ]);
+  });
+});
