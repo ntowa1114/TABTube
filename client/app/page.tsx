@@ -28,9 +28,18 @@ const extractYoutubeId = (url: string) => {
   return null;
 };
 
+type Video = {
+  id: number;
+  youtube_id: string;
+  title: string;
+  artist_name: string;
+  instrument: string;
+  created_at: string;
+};
+
 export default function Home() {
   const [searchWord, setSearchWord] = useState("");
-  const [videos, setVideos] = useState<any[]>([]);
+  const [videos, setVideos] = useState<Video[]>([]);
   const [selectedInstrument, setSelectedInstrument] = useState("all");
   const [newVideo, setNewVideo] = useState({
     youtube_id: "",
@@ -44,6 +53,8 @@ export default function Home() {
   const {user} = useAuth()
   const [showLoginModal,setShowLoginModal] =useState(false)
   const [favorites,setFavorites] = useState<string[]>([])
+  // ログアウト中は前のユーザーのお気に入りを見せない
+  const visibleFavorites = user ? favorites : []
   const [playlistTargetVideo, setPlaylistTargetVideo] = useState<{
     youtube_id: string
     title: string
@@ -132,10 +143,7 @@ export default function Home() {
 
   //お気に入り一覧の取得（ログイン時のみ）
   useEffect(() => {
-    if (!user){
-      setFavorites([])
-      return
-    }
+    if (!user) return
     const fetchFavorites = async () => {
       
       const res = await fetch('/api/favorites')
@@ -151,7 +159,7 @@ export default function Home() {
       setShowLoginModal(true)
       return
     }
-    const isFavorited = favorites.includes(videoId)
+    const isFavorited = visibleFavorites.includes(videoId)
 
     if(isFavorited){ //お気に入りに入っているとき
       //prev:更新前　filter:条件検索
@@ -363,7 +371,7 @@ export default function Home() {
                     <p className="inline-block bg-pink-500 text-white px-2 py-1 rounded-lg font-bold text-sm">{video.instrument}</p>
                     <FavoriteButton
                     videoId={video.youtube_id}
-                    isFavorited={favorites.includes(video.youtube_id)}
+                    isFavorited={visibleFavorites.includes(video.youtube_id)}
                     onToggle={handleFavoriteToggle}
                     ></FavoriteButton>
                     <button
