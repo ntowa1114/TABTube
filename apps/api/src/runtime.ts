@@ -11,9 +11,9 @@ import { defaultClock, type Deps, type Notifier, type UserDirectory } from './de
 import type { Config } from './env';
 import { createYouTubeClient } from './youtube/client';
 
-/** Lambda とローカルの Node サーバーで使う本物の Deps */
-export function createRuntimeDeps(config: Config): Deps {
-  const getApiKey = async () => {
+/** YouTube の API キー：ローカルでは YOUTUBE_API_KEY、Lambda では SSM から読む */
+export function createApiKeyLoader(config: Pick<Config, 'youtubeApiKey' | 'youtubeApiKeyParam'>) {
+  return async () => {
     if (config.youtubeApiKey) return config.youtubeApiKey;
     if (!config.youtubeApiKeyParam) throw new Error('YouTube の API キーの設定がありません');
     const res = await new SSMClient({}).send(
@@ -23,6 +23,11 @@ export function createRuntimeDeps(config: Config): Deps {
     if (!value) throw new Error(`${config.youtubeApiKeyParam} が空です`);
     return value;
   };
+}
+
+/** Lambda とローカルの Node サーバーで使う本物の Deps */
+export function createRuntimeDeps(config: Config): Deps {
+  const getApiKey = createApiKeyLoader(config);
   return {
     db: createDb(config.tableName, config.dynamodbEndpoint),
     youtube: createYouTubeClient(getApiKey),

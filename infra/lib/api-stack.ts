@@ -9,7 +9,7 @@ import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
-import type { Stage } from './config';
+import { youtubeKeyParamName, type Stage } from './config';
 import { createNodeFunction } from './node-function';
 
 export interface ApiStackProps extends StackProps {
@@ -28,7 +28,7 @@ export class ApiStack extends Stack {
     super(scope, id, props);
     const { stage } = props;
 
-    const youtubeKeyParam = `/tabtube/${stage}/youtube-api-key`;
+    const youtubeKeyParam = youtubeKeyParamName(stage);
 
     const fn = createNodeFunction(this, 'ApiFunction', {
       functionName: `tabtube-${stage}-api`,
