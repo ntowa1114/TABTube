@@ -12,7 +12,7 @@ import {
   type CreateVideoInput,
   type Instrument,
   type ParsedTitle,
-  type UpdateVideoInput,
+  type AdminUpdateVideoInput,
   type VideoStatus,
 } from '@tabtube/shared';
 import type { AuthUser } from '../auth';
@@ -313,9 +313,12 @@ export async function createVideo(deps: Deps, input: CreateVideoInput, user: Aut
 export async function updateVideo(
   deps: Deps,
   youtubeId: string,
-  input: UpdateVideoInput,
+  input: AdminUpdateVideoInput,
   user: AuthUser,
 ) {
+  if (input.status !== undefined && !user.isAdmin) {
+    throw new HttpError('not_found', '動画が見つかりません');
+  }
   const video = await getVideoItem(deps, youtubeId);
   // 他人の動画は存在を明かさない
   if (!video || (video.createdBy !== user.sub && !user.isAdmin)) {
@@ -338,6 +341,11 @@ export async function updateVideo(
     names['#instruments'] = 'instruments';
     values[':instruments'] = sortInstruments(input.instruments);
     sets.push('#instruments = :instruments');
+  }
+  if (input.status !== undefined) {
+    names['#status'] = 'status';
+    values[':status'] = input.status;
+    sets.push('#status = :status');
   }
   if (artist) {
     names['#artistId'] = 'artistId';

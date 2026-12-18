@@ -210,6 +210,21 @@ describe('ApiStack', () => {
     }
   });
 
+  it('通報の通知とアカウント削除の権限がある', () => {
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'tabtube-dev-api',
+      Environment: { Variables: Match.objectLike({ ALERT_TOPIC_ARN: Match.anyValue() }) },
+    });
+    t.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Action: 'sns:Publish' }),
+          Match.objectLike({ Action: ['cognito-idp:AdminDeleteUser', 'cognito-idp:ListUsers'] }),
+        ]),
+      },
+    });
+  });
+
   it('アラームは2つ（Lambda のエラー、5xx）', () => {
     t.resourceCountIs('AWS::CloudWatch::Alarm', 2);
   });

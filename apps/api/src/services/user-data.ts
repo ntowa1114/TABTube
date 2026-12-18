@@ -1,4 +1,9 @@
-import { DeleteCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  DeleteCommand,
+  PutCommand,
+  TransactWriteCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import {
   HISTORY_LIMIT,
   LOOP_LIMIT_PER_VIDEO,
@@ -103,6 +108,23 @@ export async function removeFavorite(deps: Deps, user: AuthUser, youtubeId: stri
       new DeleteCommand({ TableName: deps.db.table, Key: keys.favorite(user.sub, youtubeId) }),
     );
   }
+}
+
+/** お気に入り数を1減らす（0未満にはしない。動画がなければ何もしない） */
+export async function decrementFavoriteCount(deps: Deps, youtubeId: string) {
+  await deps.db.doc
+    .send(
+      new UpdateCommand({
+        TableName: deps.db.table,
+        Key: keys.videoStats(youtubeId),
+        UpdateExpression: 'ADD favoriteCount :minus',
+        ConditionExpression: 'attribute_exists(PK) AND favoriteCount > :zero',
+        ExpressionAttributeValues: { ':minus': -1, ':zero': 0 },
+      }),
+    )
+    .catch((err: unknown) => {
+      if ((err as Error).name !== 'ConditionalCheckFailedException') throw err;
+    });
 }
 
 // ---- 再生履歴 -----------------------------------------------------------------

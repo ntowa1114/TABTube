@@ -1,7 +1,7 @@
 import { BatchWriteCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { Db } from './client';
 
-/** PK が同じで SK が prefix で始まる項目を全部読む（ページをたどる） */
+/** PK が同じで SK が prefix で始まる項目を全部読む（ページをたどる）。prefix が空なら PK の全項目 */
 export async function queryAll<T = Record<string, unknown>>(
   db: Db,
   pk: string,
@@ -13,8 +13,8 @@ export async function queryAll<T = Record<string, unknown>>(
     const res = await db.doc.send(
       new QueryCommand({
         TableName: db.table,
-        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
-        ExpressionAttributeValues: { ':pk': pk, ':prefix': skPrefix },
+        KeyConditionExpression: skPrefix ? 'PK = :pk AND begins_with(SK, :prefix)' : 'PK = :pk',
+        ExpressionAttributeValues: skPrefix ? { ':pk': pk, ':prefix': skPrefix } : { ':pk': pk },
         ExclusiveStartKey: startKey,
       }),
     );

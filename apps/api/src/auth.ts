@@ -8,6 +8,8 @@ import { HttpError } from './errors';
 export interface AuthUser {
   /** Cognito の sub。キーには必ずこれを使い、リクエストの値は信じない */
   sub: string;
+  /** Cognito のユーザー名（Google_xxx）。アカウント削除に使う */
+  username?: string;
   groups: string[];
   isAdmin: boolean;
 }
@@ -32,7 +34,8 @@ function toUser(claims: Claims): AuthUser | null {
           .split(/[\s,]+/)
           .filter(Boolean)
       : [];
-  return { sub, groups, isAdmin: groups.includes('admin') };
+  const username = typeof claims.username === 'string' ? claims.username : undefined;
+  return { sub, username, groups, isAdmin: groups.includes('admin') };
 }
 
 let verifier: ReturnType<typeof CognitoJwtVerifier.create> | undefined;
@@ -85,3 +88,9 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
 export function resetVerifierForTest() {
   verifier = undefined;
 }
+
+/** 管理者専用のルートに付ける。管理者以外には存在を明かさない（404） */
+export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.var.user?.isAdmin) throw new HttpError('not_found', 'ページが見つかりません');
+  return next();
+});

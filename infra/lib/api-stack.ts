@@ -40,9 +40,19 @@ export class ApiStack extends Stack {
         USER_POOL_ID: props.userPool.userPoolId,
         USER_POOL_CLIENT_ID: props.userPoolClient.userPoolClientId,
         YOUTUBE_API_KEY_PARAM: youtubeKeyParam,
+        ALERT_TOPIC_ARN: props.alertTopic.topicArn,
       },
     });
     props.table.grantReadWriteData(fn);
+    // 通報を管理者に知らせる
+    props.alertTopic.grantPublish(fn);
+    // アカウント削除（Cognito のユーザーを消す）
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['cognito-idp:AdminDeleteUser', 'cognito-idp:ListUsers'],
+        resources: [props.userPool.userPoolArn],
+      }),
+    );
     // YouTube の API キー（SSM の SecureString。AWS 管理キー aws/ssm で暗号化）
     fn.addToRolePolicy(
       new iam.PolicyStatement({
