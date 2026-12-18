@@ -1,0 +1,11 @@
+client/
+scripts/legacy/
+decide_docs/
+docs/
+*.md
+pnpm-lock.yaml
+**/dist/
+**/out/
+**/.next/
+**/cdk.out/
+**/coverage/
