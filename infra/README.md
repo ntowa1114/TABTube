@@ -8,6 +8,7 @@
 | `tabtube-{stage}-ops` | dev・prod ごと | 通知用の SNS トピック（`tabtube-{stage}-alerts`） |
 | `tabtube-{stage}-data` | dev・prod ごと | DynamoDB テーブル `tabtube-{stage}`（GSI1、Streams、TTL、PITR）、カタログ用 S3 バケット |
 | `tabtube-{stage}-auth` | dev・prod ごと | Cognito ユーザープール（Essentials、Google ログインのみ）、マネージドログイン `tabtube-{stage}.auth.ap-northeast-1.amazoncognito.com`、`admin` グループ |
+| `tabtube-{stage}-api` | dev・prod ごと | HTTP API（`/api/v1/health` 以外は Cognito の JWT 必須、dev だけ localhost:3000 の CORS）、Lambda `tabtube-{stage}-api`（`apps/api`、Node 22、arm64）、アラーム2つ（Lambda のエラー、5xx） |
 
 予算はアカウント全体で数えるので、ステージごとではなく `tabtube-account` に入れています。
 
