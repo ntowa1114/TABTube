@@ -1,0 +1,25 @@
+{
+  "name": "@tabtube/migrate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Neon の videos を DynamoDB に移す（P4）",
+  "scripts": {
+    "migrate": "tsx --env-file-if-exists=.env src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@tabtube/api": "workspace:*",
+    "@tabtube/shared": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}
