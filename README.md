@@ -217,7 +217,7 @@ const extractYoutubeId = (url: string) => {
 ### 動画タイトル解析スクリプト
 YouTube Data APIを使用してチャンネルから動画を一括取得し、日本語のTAB譜動画特有のタイトル形式（【TAB譜】曲名/アーティスト名【楽器】）を解析して自動的にデータベースに登録するスクリプトを実装しました [2-cite-7](#2-cite-7) 。
 
-```js:server/scripts/import_videos.js
+```js:scripts/legacy/import_videos.js
 function parseTitle(title) {
   const lastBracketMatch = title.match(/【([^】]+)】\s*$/);
   if (!lastBracketMatch) return null;
