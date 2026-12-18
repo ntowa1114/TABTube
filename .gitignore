@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# env (keep examples)
+.env*
+!.env.example
+
+# build outputs
+.next/
+out/
+cdk.out/
+
+# misc
+.DS_Store
