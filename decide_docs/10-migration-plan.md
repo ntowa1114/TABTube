@@ -58,7 +58,7 @@
 
 | PR | ブランチ | 作業 | 完了条件 |
 | --- | --- | --- | --- |
-| P2-1 | `infra/bootstrap` | `infra/` に CDK アプリ。`cdk bootstrap`。`CiStack`（OIDC とデプロイ用ロール）、`OpsStack`（Budgets $5/$10、SNS メール） | ローカルから `cdk deploy` できる。予算アラートの確認メールが届く |
+| P2-1 | `infra/bootstrap` | `infra/` に CDK アプリ。`cdk bootstrap`。`AccountStack`（OIDC とデプロイ用ロール、Budgets $5/$10）、`OpsStack`（SNS メール） | ローカルから `cdk deploy` できる。予算アラートの確認メールが届く |
 | P2-2 | `infra/data-auth` | `DataStack`、`AuthStack`（Google IdP、属性マッピング、`admin` グループ）。SSM にシークレットを登録する手順を README に | dev の Cognito のマネージドログインで Google ログインできる |
 | P2-3 | `infra/api-skeleton` | `apps/api`（Hono、`GET /api/v1/health` と `GET /me` だけ）、`ApiStack` | dev の API に JWT 付きで `GET /me` が返る、JWT なしは 401 |
 | P2-4 | `infra/web-hosting` | `WebStack`（S3、CloudFront、Functions、ヘッダー、`/api/*` の振り分け）。`apps/web` は「Hello」と `/home` だけの静的書き出し | dev の CloudFront で `/` と `/home` が開け、`/api/v1/health` が同じドメインで返る。CSP 違反がない |
