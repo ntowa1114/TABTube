@@ -54,7 +54,7 @@
 
 ### P2 AWS基盤（dev）
 
-事前のユーザー作業：AWSアカウント（有料プラン）、ルートユーザーのMFA、作業用のIAM Identity Center ユーザー、`aws configure sso`。Google Cloud で OAuth クライアント（Web）と YouTube Data API キーを作る（[90](90-open-decisions.md) D-05〜D-07）。
+事前のユーザー作業：AWSアカウント（無料プランのプロジェクト形式。Builder ID の MFA）、`aws login --profile tabtube`（D-05）。Google Cloud で OAuth クライアント（Web）と YouTube Data API キーを作る（[90](90-open-decisions.md) D-05〜D-07）。
 
 | PR | ブランチ | 作業 | 完了条件 |
 | --- | --- | --- | --- |

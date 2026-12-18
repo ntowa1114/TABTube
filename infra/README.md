@@ -11,15 +11,20 @@
 
 ## はじめて使うとき（1回だけ）
 
-```bash
-# 1. IAM Identity Center のユーザーでログインできるようにする（プロファイル名は tabtube）
-aws configure sso --profile tabtube
-aws sso login --profile tabtube
-export AWS_PROFILE=tabtube
+AWS アカウントは Builder ID でサインインする「プロジェクト」形式です。IAM Identity Center もアクセスキーも使わず、`aws login` の一時的な認証情報で操作します（AWS CLI 2.32 以上）。
 
-# 2. CDK が使う S3 バケットとロールを作る
+```bash
+# 1. ログイン（WSL ではブラウザからの戻りが失敗しやすいので --remote でコードを貼る）
+aws configure set region ap-northeast-1 --profile tabtube
+aws login --profile tabtube --remote
+aws sts get-caller-identity --profile tabtube   # AccountFullAccessRole になっていれば OK
+
+# 2. CDK が使う S3 バケットとロールを作る（済み）
+export AWS_PROFILE=tabtube
 pnpm --filter @tabtube/infra cdk bootstrap aws://<アカウントID>/ap-northeast-1
 ```
+
+認証情報は12時間有効で、90日までは自動で更新されます。切れたら `aws login --profile tabtube --remote` をやり直します。
 
 ## デプロイ
 
