@@ -4,8 +4,9 @@ import { isStage, REGION } from './config';
 import { OpsStack } from './ops-stack';
 
 export interface BuildAppOptions {
-  /** テストから渡す。省略時はコマンドラインの -c と環境変数から読む */
+  /** テストから渡す。省略時はコマンドラインの -c から読む */
   context?: Record<string, unknown>;
+  /** キーがあれば環境変数 TABTUBE_ALERT_EMAIL より優先する（undefined なら通知先なし） */
   alertEmail?: string;
 }
 
@@ -24,7 +25,8 @@ export function buildApp(options: BuildAppOptions = {}): App {
   const githubRepo = app.node.tryGetContext('githubRepo') as string | undefined;
   if (!githubRepo) throw new Error('cdk.json の context に githubRepo がありません');
 
-  const alertEmail = options.alertEmail ?? process.env.TABTUBE_ALERT_EMAIL;
+  // テストでは options で明示し、環境変数の値を混ぜない
+  const alertEmail = 'alertEmail' in options ? options.alertEmail : process.env.TABTUBE_ALERT_EMAIL;
   const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: REGION };
 
   new AccountStack(app, 'tabtube-account', {
