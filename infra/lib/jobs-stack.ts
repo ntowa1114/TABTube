@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { Duration, Stack, TimeZone, type StackProps } from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -8,9 +8,11 @@ import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
+import * as scheduler from 'aws-cdk-lib/aws-scheduler';
+import * as schedulerTargets from 'aws-cdk-lib/aws-scheduler-targets';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
-import type { Stage } from './config';
+import { youtubeKeyParamName, type Stage } from './config';
 import { createNodeFunction } from './node-function';
 
 export interface JobsStackProps extends StackProps {
@@ -20,7 +22,7 @@ export interface JobsStackProps extends StackProps {
   alertTopic: sns.ITopic;
 }
 
-/** 11-backend-spec.md §7 の定期ジョブ（カタログ生成。YouTube の再取得は P3-7 で足す） */
+/** 11-backend-spec.md §7 の定期ジョブ（カタログ生成、YouTube の再取得） */
 export class JobsStack extends Stack {
   constructor(scope: Construct, id: string, props: JobsStackProps) {
     super(scope, id, props);
@@ -83,6 +85,52 @@ export class JobsStack extends Stack {
     new cloudwatch.Alarm(this, 'CatalogErrors', {
       alarmName: `tabtube-${stage}-catalog-errors`,
       metric: catalogFn.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }).addAlarmAction(new actions.SnsAction(props.alertTopic));
+
+    // ---- YouTube の再取得（毎日 4:00 JST） ----
+    const youtubeKeyParam = youtubeKeyParamName(stage);
+    const refreshFn = createNodeFunction(this, 'RefreshFunction', {
+      functionName: `tabtube-${stage}-refresh`,
+      entry: 'apps/api/src/jobs/refresh-handler.ts',
+      timeout: Duration.minutes(10),
+      environment: {
+        TABLE_NAME: props.table.tableName,
+        YOUTUBE_API_KEY_PARAM: youtubeKeyParam,
+      },
+    });
+    props.table.grantReadWriteData(refreshFn);
+    refreshFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+          `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${youtubeKeyParam}`,
+        ],
+      }),
+    );
+    refreshFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['kms:Decrypt'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } },
+      }),
+    );
+
+    new scheduler.Schedule(this, 'RefreshDaily', {
+      scheduleName: `tabtube-${stage}-refresh-daily`,
+      schedule: scheduler.ScheduleExpression.cron({
+        minute: '0',
+        hour: '4',
+        timeZone: TimeZone.ASIA_TOKYO,
+      }),
+      target: new schedulerTargets.LambdaInvoke(refreshFn, { retryAttempts: 1 }),
+    });
+
+    new cloudwatch.Alarm(this, 'RefreshErrors', {
+      alarmName: `tabtube-${stage}-refresh-errors`,
+      metric: refreshFn.metricErrors({ period: Duration.hours(1), statistic: 'Sum' }),
       threshold: 1,
       evaluationPeriods: 1,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,

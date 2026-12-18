@@ -12,3 +12,6 @@ export function isStage(value: unknown): value is Stage {
 export function resourceName(stage: Stage, name: string): string {
   return `tabtube-${stage}-${name}`;
 }
+
+/** YouTube の API キー（SSM の SecureString。ユーザーが登録する） */
+export const youtubeKeyParamName = (stage: Stage) => `/tabtube/${stage}/youtube-api-key`;

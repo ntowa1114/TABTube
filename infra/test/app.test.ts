@@ -280,6 +280,19 @@ describe('JobsStack', () => {
     });
     t.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 hour)' });
   });
+
+  it('YouTube の再取得は毎日 4:00（日本時間）', () => {
+    t.hasResourceProperties('AWS::Scheduler::Schedule', {
+      ScheduleExpression: 'cron(0 4 * * ? *)',
+      ScheduleExpressionTimezone: 'Asia/Tokyo',
+    });
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'tabtube-dev-refresh',
+      Environment: {
+        Variables: Match.objectLike({ YOUTUBE_API_KEY_PARAM: '/tabtube/dev/youtube-api-key' }),
+      },
+    });
+  });
 });
 
 describe('ApiStack の認証が任意のルート', () => {

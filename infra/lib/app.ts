@@ -85,7 +85,7 @@ export function buildApp(options: BuildAppOptions = {}): App {
     table: data.table,
     catalogBucket: data.catalogBucket,
     alertTopic: ops.alertTopic,
-    description: `TABTube ${stage}: scheduled jobs (catalog)`,
+    description: `TABTube ${stage}: scheduled jobs (catalog, YouTube refresh)`,
   });
 
   const web = new WebStack(app, `tabtube-${stage}-web`, {
