@@ -198,7 +198,7 @@ interface Catalog {
 
 ## 8. ローカル開発
 
-- **Web**：`pnpm --filter web dev`（`localhost:3000`）。API の向き先は `NEXT_PUBLIC_API_BASE`（既定は dev 環境の CloudFront の `https://{dev}/api/v1`）。dev の API だけ `http://localhost:3000` からの CORS を許可する
+- **Web**：`pnpm --filter @tabtube/web dev`（`localhost:3000`）。`/api` と `/catalog` は `next.config.ts` の rewrites で dev 環境の CloudFront（`TABTUBE_DEV_ORIGIN`）へ転送するので、ブラウザからは本番と同じ「同じドメイン」に見える。Cognito の公開値は `apps/web/.env.development` に書き、デプロイでは `tabtube-{stage}-auth` の出力から渡す
 - **API**：`pnpm --filter api dev` で Hono を Node サーバーとして起動（`localhost:8787`）。DynamoDB は dev のテーブルを使う（[90](90-open-decisions.md) で DynamoDB Local にするか決める）。認証はローカル用に dev の Cognito のトークンを使う
 - **カタログ**：`pnpm --filter api catalog:build` で dev のテーブルからローカルにJSONを書き出せるようにする
 

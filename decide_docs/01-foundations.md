@@ -121,7 +121,7 @@ html { font-family: var(--font-sans); background: var(--color-bg); color: var(--
 .tabular { font-variant-numeric: tabular-nums; } /* 時刻は必ず桁をそろえる */
 ```
 
-> 実装メモ：ダークの値が2か所に重複している。気になる場合はダーク用の値を1つのクラスにまとめるか、`@media` 側を `:root:not([data-theme])` 用のJSで `data-theme` を付ける方式に変えてよい（初回描画のチラつき防止のため、`<head>` 内のインラインスクリプトで `localStorage` の設定を読んで属性を付ける）。
+> 実装メモ：実装（`apps/web/app/globals.css`）では、`<head>` のスクリプト（`lib/theme-script.ts`）が描画の前に `data-theme` を必ず付けるので、`@media (prefers-color-scheme: dark)` のブロックは置かず、ダークの値を1か所にまとめている。「端末に合わせる」もこのスクリプトが判定し、端末側の切り替えには `lib/theme.ts` が追従する。
 
 ## 2. 使い方のルール
 

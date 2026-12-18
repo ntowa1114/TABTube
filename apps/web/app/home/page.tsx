@@ -1,10 +1,9 @@
-import { ApiHealth } from './ApiHealth';
+import type { Metadata } from 'next';
+import { PagePlaceholder } from '@/components/PagePlaceholder';
+import { copy } from '@/lib/copy';
+
+export const metadata: Metadata = { title: copy.nav.home };
 
 export default function HomePage() {
-  return (
-    <main>
-      <h1>ホーム</h1>
-      <ApiHealth />
-    </main>
-  );
+  return <PagePlaceholder title={copy.nav.home} />;
 }

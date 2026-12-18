@@ -27,6 +27,7 @@ pnpm lint          # ESLint（client/ と scripts/legacy/ は対象外）
 pnpm format:check  # Prettier
 pnpm typecheck     # 各パッケージの tsc --noEmit
 pnpm test          # 各パッケージの Vitest
+pnpm --filter @tabtube/web dev   # 新しい Web（localhost:3000）。/api と /catalog は dev 環境へ転送
 ```
 `client/` は npm のままでワークスペースに含めない。TypeScript は typescript-eslint の対応範囲に合わせて 6.0 系に固定している。
 
