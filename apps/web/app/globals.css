@@ -35,6 +35,7 @@
   --tt-other-fg: #59636e;
 
   --tt-shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.14);
+  --tt-success: #1c8138; /* 成功のアイコン */
   color-scheme: light;
 }
 
@@ -64,6 +65,7 @@
   --tt-other-bg: #161b22;
   --tt-other-fg: #a3aebc;
   --tt-shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
+  --tt-success: #3fb950;
   color-scheme: dark;
 }
 
@@ -81,6 +83,7 @@
   --color-on-action: var(--tt-on-action);
   --color-tab-line: var(--tt-tab-line);
   --color-danger: var(--tt-danger);
+  --color-success: var(--tt-success);
   --color-video-bg: var(--tt-video-bg);
   --color-guitar-bg: var(--tt-guitar-bg);
   --color-guitar-fg: var(--tt-guitar-fg);
@@ -124,7 +127,7 @@
   --radius-pill: 999px; /* フィルターのチップ・バッジ・トグル */
 
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --breakpoint-lg: 1024px; /* ナビゲーションの切り替え境界 */
+  --breakpoint-lg: 64rem; /* 1024px。px で書くと、rem の sm・md より前に並んで負ける */
 }
 
 html {
@@ -165,6 +168,26 @@ html {
   .tt-dialog {
     animation-name: tt-rise;
   }
+}
+@keyframes tt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes tt-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.tt-popover {
+  animation: tt-pop 150ms var(--ease-standard);
+}
+.tt-toast {
+  animation: tt-rise 200ms var(--ease-standard);
+}
+.tt-skeleton {
+  animation: tt-pulse 1.5s ease-in-out infinite;
 }
 /* モーダルの後ろをスクロールさせない */
 html:has(dialog[open]) {
