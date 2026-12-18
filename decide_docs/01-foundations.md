@@ -27,6 +27,7 @@
   --tt-on-action: #FFFFFF;
   --tt-tab-line: #FD8C73;      /* タブ選択の下線 */
   --tt-danger: #B4232A;        /* 削除・失敗 */
+  --tt-success: #1C8138;       /* 成功のアイコン（ダークは #3FB950） */
   --tt-video-bg: #212327;      /* 動画エリアの読み込み前の背景 */
 
   --tt-guitar-bg: #EAF3FF;  --tt-guitar-fg: #0756AA;
@@ -114,7 +115,7 @@
   --radius-pill: 999px;   /* フィルターのチップ・バッジ・トグル */
 
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
-  --breakpoint-lg: 1024px; /* ナビゲーションの切り替え境界 */
+  --breakpoint-lg: 64rem; /* 1024px。px で書くと、rem の sm・md より前に並んで負ける */
 }
 
 html { font-family: var(--font-sans); background: var(--color-bg); color: var(--color-fg); }

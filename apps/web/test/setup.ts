@@ -18,6 +18,10 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false;
 };
+// 非表示のままだとフォーカスできないので、表示だけ切り替える
+HTMLElement.prototype.showPopover = function () {
+  this.style.display = 'block';
+};
 
 afterEach(() => {
   cleanup();
