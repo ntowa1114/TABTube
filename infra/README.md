@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | `tabtube-account` | アカウントに1つ | GitHub Actions 用の OIDC プロバイダーとデプロイ用ロール（`tabtube-github-deploy`）、予算アラート（月 $10。$5・$10 の実績と $10 の予測で通知） |
 | `tabtube-{stage}-ops` | dev・prod ごと | 通知用の SNS トピック（`tabtube-{stage}-alerts`） |
+| `tabtube-{stage}-data` | dev・prod ごと | DynamoDB テーブル `tabtube-{stage}`（GSI1、Streams、TTL、PITR）、カタログ用 S3 バケット |
+| `tabtube-{stage}-auth` | dev・prod ごと | Cognito ユーザープール（Essentials、Google ログインのみ）、マネージドログイン `tabtube-{stage}.auth.ap-northeast-1.amazoncognito.com`、`admin` グループ |
 
 予算はアカウント全体で数えるので、ステージごとではなく `tabtube-account` に入れています。
 
@@ -26,6 +28,22 @@ pnpm --filter @tabtube/infra cdk bootstrap aws://<アカウントID>/ap-northeas
 
 認証情報は12時間有効で、90日までは自動で更新されます。切れたら `aws login --profile tabtube --remote` をやり直します。
 
+## 事前に SSM に入れておく値（ステージごと）
+
+秘密の値はリポジトリにもチャットにも書かず、各自のターミナルで登録します。
+
+```bash
+aws ssm put-parameter --name /tabtube/<stage>/google-client-id     --type String       --value '<クライアントID>'
+aws ssm put-parameter --name /tabtube/<stage>/google-client-secret --type String       --value '<クライアントシークレット>'
+aws ssm put-parameter --name /tabtube/<stage>/youtube-api-key      --type SecureString --value '<APIキー>'
+```
+
+Google のクライアントシークレットは `String` 型です。CloudFormation の動的参照で Cognito に渡すためで、テンプレートには値が入りません。
+
+Google Cloud の OAuth クライアントには、次を登録します。
+- 承認済みの JavaScript 生成元：`https://tabtube-<stage>.auth.ap-northeast-1.amazoncognito.com`
+- 承認済みのリダイレクト URI：`https://tabtube-<stage>.auth.ap-northeast-1.amazoncognito.com/oauth2/idpresponse`
+
 ## デプロイ
 
 通知先のメールアドレスは公開リポジトリに書かず、環境変数で渡します。
@@ -36,6 +54,9 @@ export TABTUBE_ALERT_EMAIL=<通知を受け取るアドレス>
 
 pnpm --filter @tabtube/infra cdk deploy tabtube-account
 pnpm --filter @tabtube/infra cdk deploy -c stage=dev 'tabtube-dev-*'
+
+# Web の配信元（CloudFront の URL）ができたら、ログイン後に戻る先として足す
+pnpm --filter @tabtube/infra cdk deploy -c stage=dev -c 'webOrigins:dev=["https://xxxx.cloudfront.net"]' tabtube-dev-auth
 ```
 
 デプロイ後、AWS から「Subscription Confirmation」のメールが届くので、リンクを押して購読を有効にします。

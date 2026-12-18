@@ -1,5 +1,7 @@
 import { App, Tags } from 'aws-cdk-lib';
 import { AccountStack } from './account-stack';
+import { AuthStack } from './auth-stack';
+import { DataStack } from './data-stack';
 import { isStage, REGION } from './config';
 import { OpsStack } from './ops-stack';
 
@@ -43,7 +45,26 @@ export function buildApp(options: BuildAppOptions = {}): App {
     description: `TABTube ${stage}: notifications`,
   });
 
+  const data = new DataStack(app, `tabtube-${stage}-data`, {
+    env,
+    stage,
+    description: `TABTube ${stage}: DynamoDB table and catalog bucket`,
+  });
+
+  // Web の配信元（CloudFront）は WebStack で作るので、その URL は後から context で足す
+  const webOrigins = [
+    'http://localhost:3000',
+    ...((app.node.tryGetContext(`webOrigins:${stage}`) as string[] | undefined) ?? []),
+  ];
+  const auth = new AuthStack(app, `tabtube-${stage}-auth`, {
+    env,
+    stage,
+    callbackUrls: webOrigins.map((o) => `${o}/auth/callback/`),
+    logoutUrls: webOrigins.map((o) => `${o}/`),
+    description: `TABTube ${stage}: Cognito user pool with Google sign-in`,
+  });
+
   Tags.of(app).add('app', 'tabtube');
-  for (const stack of [ops]) Tags.of(stack).add('stage', stage);
+  for (const stack of [ops, data, auth]) Tags.of(stack).add('stage', stage);
   return app;
 }

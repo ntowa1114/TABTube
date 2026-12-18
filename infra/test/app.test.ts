@@ -91,3 +91,82 @@ describe('OpsStack', () => {
     expect(() => synth({ stage: 'staging' })).toThrow(/dev か prod/);
   });
 });
+
+describe('DataStack', () => {
+  const t = template('tabtube-dev-data');
+
+  it('テーブルは PK/SK、GSI1、Streams、TTL、PITR、5/5', () => {
+    t.hasResourceProperties('AWS::DynamoDB::Table', {
+      TableName: 'tabtube-dev',
+      KeySchema: [
+        { AttributeName: 'PK', KeyType: 'HASH' },
+        { AttributeName: 'SK', KeyType: 'RANGE' },
+      ],
+      ProvisionedThroughput: { ReadCapacityUnits: 5, WriteCapacityUnits: 5 },
+      StreamSpecification: { StreamViewType: 'NEW_AND_OLD_IMAGES' },
+      TimeToLiveSpecification: { AttributeName: 'ttl', Enabled: true },
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true },
+      GlobalSecondaryIndexes: [Match.objectLike({ IndexName: 'GSI1' })],
+    });
+  });
+
+  it('カタログのバケットは非公開', () => {
+    t.hasResourceProperties('AWS::S3::Bucket', {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+    });
+  });
+
+  it('prod は削除保護', () => {
+    const prod = template('tabtube-prod-data', { stage: 'prod' });
+    prod.hasResourceProperties('AWS::DynamoDB::Table', { DeletionProtectionEnabled: true });
+    prod.hasResource('AWS::DynamoDB::Table', { DeletionPolicy: 'Retain' });
+  });
+});
+
+describe('AuthStack', () => {
+  const t = template('tabtube-dev-auth', {
+    'webOrigins:dev': ['https://d111111abcdef8.cloudfront.net'],
+  });
+
+  it('Essentials、自分での登録は無効', () => {
+    t.hasResourceProperties('AWS::Cognito::UserPool', {
+      UserPoolTier: 'ESSENTIALS',
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+    });
+  });
+
+  it('Google の値は SSM から読む（テンプレートに値を書かない）', () => {
+    const params = Object.values(t.toJSON().Parameters ?? {}) as { Default?: string }[];
+    expect(params.map((p) => p.Default)).toEqual(
+      expect.arrayContaining([
+        '/tabtube/dev/google-client-id',
+        '/tabtube/dev/google-client-secret',
+      ]),
+    );
+  });
+
+  it('アプリクライアントは公開クライアント、認可コード、Google だけ', () => {
+    t.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      GenerateSecret: false,
+      AllowedOAuthFlows: ['code'],
+      SupportedIdentityProviders: ['Google'],
+      CallbackURLs: [
+        'http://localhost:3000/auth/callback/',
+        'https://d111111abcdef8.cloudfront.net/auth/callback/',
+      ],
+    });
+  });
+
+  it('マネージドログインのドメインと admin グループ', () => {
+    t.hasResourceProperties('AWS::Cognito::UserPoolDomain', {
+      Domain: 'tabtube-dev',
+      ManagedLoginVersion: 2,
+    });
+    t.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'admin' });
+  });
+});
