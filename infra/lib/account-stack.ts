@@ -83,7 +83,7 @@ export class AccountStack extends Stack {
 
     new budgets.CfnBudget(this, 'MonthlyBudget', {
       budget: {
-        budgetName: 'tabtube-monthly',
+        // 名前を固定すると、通知の追加など作り直しが必要な変更で同名の衝突が起きるので付けない
         budgetType: 'COST',
         timeUnit: 'MONTHLY',
         budgetLimit: { amount: limit, unit: 'USD' },
