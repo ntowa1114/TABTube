@@ -1,0 +1,71 @@
+'use client';
+
+import Link from 'next/link';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { copy } from '@/lib/copy';
+import { cx } from '@/lib/cx';
+import { routeOf, TABS } from '@/lib/nav';
+import { LegalLinks } from './LegalLinks';
+
+function useTabs(pathname: string) {
+  const { status } = useAuth();
+  const active = routeOf(pathname)?.tab;
+  return TABS.map((tab) => ({
+    ...tab,
+    ...(status === 'guest' ? tab.guest : undefined),
+    current: tab.id === active,
+  }));
+}
+
+/** PC（1024px 以上）の左側のナビゲーション */
+export function Sidebar({ pathname }: { pathname: string }) {
+  const tabs = useTabs(pathname);
+  return (
+    <div className="sticky top-15 hidden h-[calc(100dvh-60px)] w-60 shrink-0 flex-col border-r border-border px-4 py-4 lg:flex">
+      <nav aria-label={copy.nav.label} className="flex flex-col gap-1">
+        {tabs.map(({ id, href, label, icon: Icon, current }) => (
+          <Link
+            key={id}
+            href={href}
+            aria-current={current ? 'page' : undefined}
+            className={cx(
+              'relative flex h-10 items-center gap-3 rounded-control px-3 text-body hover:bg-surface pointer-coarse:h-11',
+              current &&
+                'bg-surface font-bold before:absolute before:left-0 before:h-6 before:w-1 before:rounded-pill before:bg-accent',
+            )}
+          >
+            <Icon size={18} aria-hidden className={current ? undefined : 'text-muted'} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <LegalLinks className="mt-auto flex-col border-t border-border px-3 pt-3" />
+    </div>
+  );
+}
+
+/** スマホ・タブレット縦（1024px 未満）の下のナビゲーション */
+export function TabBar({ pathname }: { pathname: string }) {
+  const tabs = useTabs(pathname);
+  return (
+    <nav
+      aria-label={copy.nav.label}
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      {tabs.map(({ id, href, label, icon: Icon, current }) => (
+        <Link
+          key={id}
+          href={href}
+          aria-current={current ? 'page' : undefined}
+          className={cx(
+            'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] -outline-offset-2',
+            current ? 'bg-surface font-bold text-fg' : 'text-muted',
+          )}
+        >
+          <Icon size={20} aria-hidden />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

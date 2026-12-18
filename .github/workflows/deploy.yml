@@ -51,13 +51,26 @@ jobs:
       - name: 通知先が設定されているか確認
         run: test -n "$TABTUBE_ALERT_EMAIL" || (echo "secrets.TABTUBE_ALERT_EMAIL がありません" && exit 1)
 
-      - name: Web を書き出す
-        run: pnpm --filter @tabtube/web build
-
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
+
+      # ブラウザに配る公開値。Web に埋め込むので、書き出しの前に認証のスタックから読む
+      - name: 認証の設定を読む
+        run: |
+          out() {
+            value=$(aws cloudformation describe-stacks --stack-name tabtube-dev-auth \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text)
+            test -n "$value" || { echo "tabtube-dev-auth の出力に $1 がありません" >&2; return 1; }
+            echo "$2=$value" >> "$GITHUB_ENV"
+          }
+          out UserPoolId NEXT_PUBLIC_USER_POOL_ID
+          out UserPoolClientId NEXT_PUBLIC_USER_POOL_CLIENT_ID
+          out AuthDomain NEXT_PUBLIC_AUTH_DOMAIN
+
+      - name: Web を書き出す
+        run: pnpm --filter @tabtube/web build
 
       - name: CDK でデプロイ
         working-directory: infra

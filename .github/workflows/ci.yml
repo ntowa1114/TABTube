@@ -41,3 +41,5 @@ jobs:
       - run: pnpm test
         env:
           DYNAMODB_ENDPOINT: http://localhost:8000
+      # 静的書き出しでしか出ないエラー（サーバー専用の機能の使用など）を PR で見つける
+      - run: pnpm --filter @tabtube/web build
