@@ -1,3 +1,4 @@
+import { thumbnailUrl } from '@tabtube/shared';
 /** YouTube Data API v3 の必要な部分だけ。テストでは差し替える */
 export interface YouTubeVideo {
   id: string;
@@ -9,9 +10,44 @@ export interface YouTubeVideo {
   liveBroadcastContent: 'none' | 'live' | 'upcoming' | string;
 }
 
+export interface YouTubeSearchItem {
+  youtubeId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+}
+
 export interface YouTubeClient {
   /** 最大50件。見つからない（削除・非公開）動画は結果に含まれない */
   getVideos(ids: string[]): Promise<Map<string, YouTubeVideo>>;
+  /** search.list（100ユニット）。埋め込みできる動画だけ、YouTube が返した順 */
+  search(query: string): Promise<YouTubeSearchItem[]>;
+}
+
+/** YouTube の検索 API が返すタイトルは HTML エスケープされている */
+export function decodeHtmlEntities(text: string): string {
+  const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
+    if (code[0] === '#') {
+      const n =
+        code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+      return Number.isFinite(n) ? String.fromCodePoint(n) : whole;
+    }
+    return named[code.toLowerCase()] ?? whole;
+  });
+}
+
+/** YouTube の上限（ユニット）を使い切ったときなど、再試行しても今日は直らないエラー */
+export class YouTubeApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'YouTubeApiError';
+  }
 }
 
 export type UnavailableReason = 'not_found' | 'private' | 'not_embeddable' | 'live';
@@ -42,6 +78,22 @@ export function parseIsoDuration(value: string | undefined): number | null {
   return d * 86400 + h * 3600 + min * 60 + s;
 }
 
+interface ApiErrorBody {
+  error?: { message?: string; errors?: { reason?: string }[] };
+}
+
+interface SearchListResponse extends ApiErrorBody {
+  items?: {
+    id?: { videoId?: string };
+    snippet?: {
+      title?: string;
+      channelTitle?: string;
+      publishedAt?: string;
+      thumbnails?: Record<string, { url?: string } | undefined>;
+    };
+  }[];
+}
+
 interface VideosListResponse {
   items?: {
     id: string;
@@ -68,8 +120,8 @@ export function createYouTubeClient(getApiKey: () => Promise<string>): YouTubeCl
         key: await keyPromise,
       });
       const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params}`);
-      const body = (await res.json()) as VideosListResponse;
-      if (!res.ok) throw new Error(`YouTube API: ${res.status} ${body.error?.message ?? ''}`);
+      const body = (await res.json()) as VideosListResponse & ApiErrorBody;
+      if (!res.ok) throw toApiError(res.status, body);
       for (const item of body.items ?? []) {
         result.set(item.id, {
           id: item.id,
@@ -83,5 +135,47 @@ export function createYouTubeClient(getApiKey: () => Promise<string>): YouTubeCl
       }
       return result;
     },
+    async search(query) {
+      keyPromise ??= getApiKey();
+      const params = new URLSearchParams({
+        part: 'snippet',
+        q: query,
+        type: 'video',
+        videoEmbeddable: 'true',
+        maxResults: '20',
+        regionCode: 'JP',
+        relevanceLanguage: 'ja',
+        key: await keyPromise,
+      });
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
+      const body = (await res.json()) as SearchListResponse;
+      if (!res.ok) throw toApiError(res.status, body);
+      return (body.items ?? []).flatMap((item) => {
+        const youtubeId = item.id?.videoId;
+        if (!youtubeId) return [];
+        const thumbs = item.snippet?.thumbnails ?? {};
+        return [
+          {
+            youtubeId,
+            title: decodeHtmlEntities(item.snippet?.title ?? ''),
+            channelTitle: decodeHtmlEntities(item.snippet?.channelTitle ?? ''),
+            thumbnailUrl:
+              thumbs.medium?.url ??
+              thumbs.high?.url ??
+              thumbs.default?.url ??
+              thumbnailUrl(youtubeId),
+            publishedAt: item.snippet?.publishedAt ?? '',
+          },
+        ];
+      });
+    },
   };
+}
+
+function toApiError(status: number, body: ApiErrorBody) {
+  return new YouTubeApiError(
+    status,
+    body.error?.errors?.[0]?.reason,
+    `YouTube API: ${status} ${body.error?.message ?? ''}`,
+  );
 }

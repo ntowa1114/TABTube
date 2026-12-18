@@ -20,6 +20,8 @@ export const keys = {
     PK: `PL#${playlistId}`,
     SK: `ITEM#${itemId}`,
   }),
+  youtubeSearch: (norm: string, tab: '0' | '1') => ({ PK: `YTQ#${norm}#${tab}`, SK: 'RESULT' }),
+  searchQuota: (sub: string, date: string) => ({ PK: `USER#${sub}`, SK: `QUOTA#${date}` }),
   creatorGsi: (sub: string, createdAt: string) => ({
     GSI1PK: `CREATOR#${sub}`,
     GSI1SK: createdAt,

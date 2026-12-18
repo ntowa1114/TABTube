@@ -1,7 +1,7 @@
 import { createApp } from '../../src/app';
 import type { Db } from '../../src/db/client';
 import type { Deps } from '../../src/deps';
-import type { YouTubeClient, YouTubeVideo } from '../../src/youtube/client';
+import type { YouTubeClient, YouTubeSearchItem, YouTubeVideo } from '../../src/youtube/client';
 
 export const config = {
   stage: 'test',
@@ -14,6 +14,26 @@ export const config = {
 export class FakeYouTube implements YouTubeClient {
   readonly videos = new Map<string, YouTubeVideo>();
   calls = 0;
+  /** search に渡された検索語（呼ばれた回数の確認用） */
+  readonly searches: string[] = [];
+  /** 次の search で投げるエラー */
+  failNextSearch: Error | null = null;
+
+  async search(query: string): Promise<YouTubeSearchItem[]> {
+    this.searches.push(query);
+    if (this.failNextSearch) {
+      const err = this.failNextSearch;
+      this.failNextSearch = null;
+      throw err;
+    }
+    return [...this.videos.values()].slice(0, 20).map((v) => ({
+      youtubeId: v.id,
+      title: v.title,
+      channelTitle: v.channelTitle,
+      thumbnailUrl: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
+      publishedAt: '2026-01-01T00:00:00Z',
+    }));
+  }
 
   add(id: string, overrides: Partial<YouTubeVideo> = {}) {
     this.videos.set(id, {
@@ -93,5 +113,10 @@ export function createTestApp(db: Db | null) {
     };
   }
 
-  return { app, deps, youtube, as };
+  /** 時計を進める（キャッシュの期限や日付の切り替わりの確認用） */
+  const advance = (ms: number) => {
+    clock += ms;
+  };
+
+  return { app, deps, youtube, as, advance };
 }
