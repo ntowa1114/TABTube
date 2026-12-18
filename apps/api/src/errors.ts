@@ -8,6 +8,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   limit_reached: 409,
   validation: 400,
   youtube_unavailable: 422,
+  service_unavailable: 503,
   internal: 500,
 };
 

@@ -172,6 +172,9 @@ export const importHistorySchema = z.object({ items: guestHistorySchema });
 
 export const YOUTUBE_SEARCH_DAILY_LIMIT = 10;
 
+/** 検索結果のキャッシュ（24時間） */
+export const YOUTUBE_SEARCH_CACHE_SEC = 24 * 60 * 60;
+
 export const youtubeSearchQuerySchema = z.object({
   q: text(1, 100),
   tab: z.enum(['0', '1']).default('1'),
@@ -186,6 +189,7 @@ export const ERROR_CODES = [
   'limit_reached',
   'validation',
   'youtube_unavailable',
+  'service_unavailable',
   'internal',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
