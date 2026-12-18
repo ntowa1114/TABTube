@@ -13,7 +13,10 @@ vi.mock('@/lib/auth/session', () => ({
   startGoogleSignIn: vi.fn(),
   startSignOut: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ usePathname: () => window.location.pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => window.location.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 
 const youtubeId = 'dQw4w9WgXcQ';
 const user = { sub: 'u1', name: 'テスト', isAdmin: false };

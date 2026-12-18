@@ -26,7 +26,7 @@ const DIRECT = [
 const chip = (selected: boolean) =>
   selectableClass(
     selected,
-    'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill px-3 text-[13px] pointer-coarse:h-11 pointer-coarse:px-4',
+    'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill px-3 text-[13px] pointer-coarse:h-11',
   );
 
 /** すべて／ギター／ベース／その他の楽器▼。矢印キーで移動する */
@@ -61,7 +61,7 @@ export function InstrumentFilter({ value, onChange }: InstrumentFilterProps) {
       role="radiogroup"
       aria-label={copy.filter.label}
       onKeyDown={onKeyDown}
-      className="flex flex-wrap gap-2"
+      className="flex flex-wrap gap-1.5 lg:gap-2"
     >
       {DIRECT.map((option) => (
         <button

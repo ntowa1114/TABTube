@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, CircleMinus } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -12,12 +12,13 @@ import {
   type ReactNode,
 } from 'react';
 import { copy } from '@/lib/copy';
+import { cx } from '@/lib/cx';
 import { buttonClass } from './Button';
 
 interface ToastInput {
   message: string;
   /** removed は「外しました」「削除しました」 */
-  tone?: 'success' | 'removed';
+  tone?: 'success' | 'removed' | 'error';
   /** 渡すと「元に戻す」を出し、表示を5秒にのばす */
   onUndo?: () => void;
 }
@@ -48,6 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastBody({ toast, onClose }: { toast: ToastInput; onClose: () => void }) {
   const { message, tone = 'success', onUndo } = toast;
   const ref = useRef<HTMLDivElement>(null);
+  const Icon = { success: CircleCheck, removed: CircleMinus, error: CircleAlert }[tone];
 
   // モーダルを開いたままでも見えるよう、トップレイヤーに出す
   useLayoutEffect(() => ref.current?.showPopover(), []);
@@ -63,11 +65,11 @@ function ToastBody({ toast, onClose }: { toast: ToastInput; onClose: () => void 
       className="tt-toast fixed inset-x-4 top-auto bottom-[calc(4.5rem+env(safe-area-inset-bottom))] m-0 mx-auto w-fit max-w-[min(360px,calc(100vw-2rem))] rounded-control border border-border bg-bg py-2 pr-2 pl-4 text-fg shadow-overlay lg:bottom-6"
     >
       <div className="flex min-h-8 items-center gap-2 pr-2">
-        {tone === 'success' ? (
-          <CircleCheck size={18} aria-hidden className="shrink-0 text-success" />
-        ) : (
-          <CircleMinus size={18} aria-hidden className="shrink-0 text-danger" />
-        )}
+        <Icon
+          size={18}
+          aria-hidden
+          className={cx('shrink-0', tone === 'success' ? 'text-success' : 'text-danger')}
+        />
         <p className="text-body font-bold">{message}</p>
         {onUndo && (
           <button
