@@ -1,0 +1,6 @@
+# client/（旧アプリ）と scripts/legacy/ は npm のまま。ワークスペースに含めない
+packages:
+  - apps/*
+  - packages/*
+  - infra
+  - scripts/migrate

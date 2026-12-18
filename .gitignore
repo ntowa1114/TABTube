@@ -12,3 +12,6 @@ cdk.out/
 
 # misc
 .DS_Store
+coverage/
+dist/
+*.tsbuildinfo

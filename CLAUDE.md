@@ -20,7 +20,15 @@ npm run dev     # http://localhost:3000
 npm run build
 npm run lint    # ESLint 9 (eslint-config-next)
 ```
-テストフレームワークとCIは未導入。
+新構成（`apps/`・`packages/`・`infra/`）は pnpm ワークスペース（Node 22、`corepack enable` で pnpm を使う）。ルートで実行:
+```bash
+pnpm install
+pnpm lint          # ESLint（client/ と scripts/legacy/ は対象外）
+pnpm format:check  # Prettier
+pnpm typecheck     # 各パッケージの tsc --noEmit
+pnpm test          # 各パッケージの Vitest
+```
+`client/` は npm のままでワークスペースに含めない。TypeScript は typescript-eslint の対応範囲に合わせて 6.0 系に固定している。
 
 必要な環境変数（`client/.env.local`、gitignore済み）: `DATABASE_URL`（Neon）, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
