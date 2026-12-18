@@ -5,12 +5,15 @@ import { AuthStack } from './auth-stack';
 import { DataStack } from './data-stack';
 import { isStage, REGION } from './config';
 import { OpsStack } from './ops-stack';
+import { WebStack } from './web-stack';
 
 export interface BuildAppOptions {
   /** テストから渡す。省略時はコマンドラインの -c から読む */
   context?: Record<string, unknown>;
   /** キーがあれば環境変数 TABTUBE_ALERT_EMAIL より優先する（undefined なら通知先なし） */
   alertEmail?: string;
+  /** テスト用：Web の書き出し先（存在しないパスを渡すと配置しない） */
+  webOutDir?: string;
 }
 
 /**
@@ -75,7 +78,17 @@ export function buildApp(options: BuildAppOptions = {}): App {
     description: `TABTube ${stage}: HTTP API and Lambda`,
   });
 
+  const web = new WebStack(app, `tabtube-${stage}-web`, {
+    env,
+    stage,
+    httpApi: api.httpApi,
+    catalogBucket: data.catalogBucket,
+    authDomain: `tabtube-${stage}.auth.${REGION}.amazoncognito.com`,
+    webOutDir: options.webOutDir,
+    description: `TABTube ${stage}: CloudFront and static site`,
+  });
+
   Tags.of(app).add('app', 'tabtube');
-  for (const stack of [ops, data, auth, api]) Tags.of(stack).add('stage', stage);
+  for (const stack of [ops, data, auth, api, web]) Tags.of(stack).add('stage', stage);
   return app;
 }

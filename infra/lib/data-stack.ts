@@ -1,5 +1,6 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 import type { Stage } from './config';
@@ -56,6 +57,21 @@ export class DataStack extends Stack {
         },
       ],
     });
+
+    // CloudFront（WebStack）から読めるようにする。WebStack の配信を名指しすると
+    // Data ↔ Web の循環参照になるので、このアカウントの CloudFront 全体を条件にする
+    this.catalogBucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject'],
+        resources: [this.catalogBucket.arnForObjects('catalog/*')],
+        principals: [new iam.ServicePrincipal('cloudfront.amazonaws.com')],
+        conditions: {
+          StringLike: {
+            'AWS:SourceArn': `arn:${this.partition}:cloudfront::${this.account}:distribution/*`,
+          },
+        },
+      }),
+    );
 
     new CfnOutput(this, 'TableName', { value: this.table.tableName });
     new CfnOutput(this, 'CatalogBucketName', { value: this.catalogBucket.bucketName });
