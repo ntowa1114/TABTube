@@ -14,6 +14,8 @@ function synth(context: Record<string, unknown> = {}, alertEmail?: string) {
   return app.synth();
 }
 
+const PUBLIC_ROUTES = ['GET /api/v1/health', 'GET /api/v1/playlists/{id}'];
+
 function template(stackName: string, context?: Record<string, unknown>, alertEmail?: string) {
   const assembly = synth(context, alertEmail);
   return Template.fromJSON(assembly.getStackByName(stackName).template as object);
@@ -195,15 +197,17 @@ describe('ApiStack', () => {
     });
   });
 
-  it('health だけ認証なし、それ以外は JWT 必須', () => {
+  it('health と共有プレイリストの取得だけ認証なし、それ以外は JWT 必須', () => {
     const routes = Object.values(t.findResources('AWS::ApiGatewayV2::Route')).map(
       (r) => (r as { Properties: { RouteKey: string; AuthorizationType?: string } }).Properties,
     );
     for (const r of routes) {
-      if (r.RouteKey === 'GET /api/v1/health') expect(r.AuthorizationType ?? 'NONE').toBe('NONE');
+      if (PUBLIC_ROUTES.includes(r.RouteKey)) expect(r.AuthorizationType ?? 'NONE').toBe('NONE');
       else expect(r.AuthorizationType).toBe('JWT');
     }
-    expect(routes.some((r) => r.RouteKey === 'GET /api/v1/{proxy+}')).toBe(true);
+    for (const key of [...PUBLIC_ROUTES, 'GET /api/v1/{proxy+}']) {
+      expect(routes.some((r) => r.RouteKey === key)).toBe(true);
+    }
   });
 
   it('アラームは2つ（Lambda のエラー、5xx）', () => {
@@ -261,4 +265,17 @@ describe('JobsStack', () => {
     });
     t.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 hour)' });
   });
+});
+
+describe('ApiStack の認証が任意のルート', () => {
+  const t = template('tabtube-dev-api');
+  it.each(['GET /api/v1/health', 'GET /api/v1/playlists/{id}'])(
+    '%s はオーソライザーなし',
+    (key) => {
+      t.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+        RouteKey: key,
+        AuthorizationType: 'NONE',
+      });
+    },
+  );
 });
