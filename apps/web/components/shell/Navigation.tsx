@@ -1,19 +1,32 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
-import { routeOf, TABS } from '@/lib/nav';
+import { routeOf, TABS, type TabId } from '@/lib/nav';
+import { leaveFor } from '@/lib/tab-memory';
 import { LegalLinks } from './LegalLinks';
 
 function useTabs(pathname: string) {
   const { status } = useAuth();
+  const router = useRouter();
   const active = routeOf(pathname)?.tab;
+  // 別のタブへ移るときは、そのタブで最後に見ていた場所に戻る。今のタブを押したら、最初の画面を開く
+  const open = (id: TabId) => (e: MouseEvent) => {
+    if (id === active || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const url = leaveFor(id);
+    if (!url) return;
+    e.preventDefault();
+    router.push(url, { scroll: false });
+  };
   return TABS.map((tab) => ({
     ...tab,
     ...(status === 'guest' ? tab.guest : undefined),
     current: tab.id === active,
+    onClick: open(tab.id),
   }));
 }
 
@@ -23,10 +36,11 @@ export function Sidebar({ pathname }: { pathname: string }) {
   return (
     <div className="sticky top-15 hidden h-[calc(100dvh-60px)] w-60 shrink-0 flex-col border-r border-border px-4 py-4 lg:flex">
       <nav aria-label={copy.nav.label} className="flex flex-col gap-1">
-        {tabs.map(({ id, href, label, icon: Icon, current }) => (
+        {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
           <Link
             key={id}
             href={href}
+            onClick={onClick}
             aria-current={current ? 'page' : undefined}
             className={cx(
               'relative flex h-10 items-center gap-3 rounded-control px-3 text-body hover:bg-surface pointer-coarse:h-11',
@@ -52,10 +66,11 @@ export function TabBar({ pathname }: { pathname: string }) {
       aria-label={copy.nav.label}
       className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {tabs.map(({ id, href, label, icon: Icon, current }) => (
+      {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
         <Link
           key={id}
           href={href}
+          onClick={onClick}
           aria-current={current ? 'page' : undefined}
           className={cx(
             'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] -outline-offset-2',

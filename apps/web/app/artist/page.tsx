@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
-import { PagePlaceholder } from '@/components/PagePlaceholder';
+import { Suspense } from 'react';
 import { copy } from '@/lib/copy';
+import { Artist } from './Artist';
 
 export const metadata: Metadata = { title: copy.titles.artist };
 
 export default function ArtistPage() {
-  return <PagePlaceholder title={copy.titles.artist} />;
+  return (
+    <Suspense>
+      <Artist />
+    </Suspense>
+  );
 }

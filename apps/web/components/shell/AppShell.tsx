@@ -8,6 +8,7 @@ import { normalizePath } from '@/lib/nav';
 import { AppHeader } from './AppHeader';
 import { Sidebar, TabBar } from './Navigation';
 import { Notices } from './Notices';
+import { TabMemory } from './TabMemory';
 
 /** 全画面の骨組み。未ログインのトップとログインの戻り先だけ、ナビゲーションを出さない（02 §1） */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {copy.nav.skip}
       </a>
+      <TabMemory />
       <AppHeader pathname={pathname} />
       {bare ? (
         <main id="main" tabIndex={-1} className="outline-none">
