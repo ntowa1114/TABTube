@@ -1,14 +1,18 @@
 import { Hono } from 'hono';
 import { identify, type AppEnv } from './auth';
+import type { Deps } from './deps';
 import type { Config } from './env';
 import { HttpError } from './errors';
 import { meRoutes } from './routes/me';
+import { videoRoutes } from './routes/videos';
+import { youtubeRoutes } from './routes/youtube';
 
-export function createApp(config: Config) {
+export function createApp(config: Config, deps: Deps) {
   const app = new Hono<AppEnv>().basePath('/api/v1');
 
   app.use(async (c, next) => {
     c.set('config', config);
+    c.set('deps', deps);
     await next();
     c.header('Cache-Control', 'no-store');
   });
@@ -23,7 +27,9 @@ export function createApp(config: Config) {
   const routes = app
     .get('/health', (c) => c.json({ ok: true, stage: config.stage }))
     .use(identify)
-    .route('/me', meRoutes);
+    .route('/me', meRoutes)
+    .route('/videos', videoRoutes)
+    .route('/youtube', youtubeRoutes);
 
   return routes;
 }

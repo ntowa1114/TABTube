@@ -1,6 +1,7 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
 import { createMiddleware } from 'hono/factory';
+import type { Deps } from './deps';
 import type { Config } from './env';
 import { HttpError } from './errors';
 
@@ -13,7 +14,7 @@ export interface AuthUser {
 
 export interface AppEnv {
   Bindings: { event?: APIGatewayProxyEventV2WithJWTAuthorizer };
-  Variables: { config: Config; user: AuthUser | null };
+  Variables: { config: Config; deps: Deps; user: AuthUser | null };
 }
 
 type Claims = Record<string, unknown>;
