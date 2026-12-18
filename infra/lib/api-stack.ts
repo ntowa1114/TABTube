@@ -95,11 +95,10 @@ export class ApiStack extends Stack {
       integration,
       authorizer,
     });
-    this.httpApi.addRoutes({
-      path: '/api/v1/health',
-      methods: [apigw.HttpMethod.GET],
-      integration,
-    });
+    // 認証が任意のルート（オーソライザーなし。トークンがあれば Lambda で検証する）
+    for (const path of ['/api/v1/health', '/api/v1/playlists/{id}']) {
+      this.httpApi.addRoutes({ path, methods: [apigw.HttpMethod.GET], integration });
+    }
 
     // 流量制限（ステージ全体）
     const defaultStage = this.httpApi.defaultStage?.node.defaultChild as apigw.CfnStage;

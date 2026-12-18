@@ -11,6 +11,15 @@ export const keys = {
     PK: `USER#${sub}`,
     SK: `LOOP#${youtubeId}#${loopId}`,
   }),
+  playlistEntry: (sub: string, playlistId: string) => ({
+    PK: `USER#${sub}`,
+    SK: `PL#${playlistId}`,
+  }),
+  playlist: (playlistId: string) => ({ PK: `PL#${playlistId}`, SK: 'META' }),
+  playlistItem: (playlistId: string, itemId: string) => ({
+    PK: `PL#${playlistId}`,
+    SK: `ITEM#${itemId}`,
+  }),
   creatorGsi: (sub: string, createdAt: string) => ({
     GSI1PK: `CREATOR#${sub}`,
     GSI1SK: createdAt,
