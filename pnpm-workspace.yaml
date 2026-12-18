@@ -4,3 +4,5 @@ packages:
   - packages/*
   - infra
   - scripts/migrate
+allowBuilds:
+  esbuild: true

@@ -44,8 +44,8 @@ TABTube/
 | `ApiStack` | HTTP API、JWTオーソライザー（Cognito）、Lambda（Node.js 22、arm64、512MB、esbuildでまとめる、VPCに入れない）、スロットリング | Data, Auth |
 | `JobsStack` | カタログ生成 Lambda（DynamoDB Streams＋1時間ごと）、YouTube再取得 Lambda（EventBridge Scheduler 毎日4:00 JST） | Data |
 | `WebStack` | Web用S3（非公開、OAC）、CloudFront（`/api/*` → HTTP API、`/catalog/*` → カタログS3、それ以外 → Web S3）、CloudFront Functions（URL書き換え・セキュリティヘッダー）、管理画面用のパス | Api, Data |
-| `OpsStack` | AWS Budgets（月$5・$10）、CloudWatch アラーム（Lambda エラー、API 5xx）、SNS トピック（通知メール） | すべて |
-| `CiStack`（1回だけ） | GitHub Actions 用 OIDC プロバイダーとデプロイ用ロール（このリポジトリの `main` と PR だけ許可） | なし |
+| `OpsStack` | CloudWatch アラーム（Lambda エラー、API 5xx）、SNS トピック（通知メール） | すべて |
+| `AccountStack`（`tabtube-account`、アカウントに1つ） | GitHub Actions 用 OIDC プロバイダーとデプロイ用ロール（`main` と GitHub Environments の dev/prod だけ許可）、AWS Budgets（月$10。$5・$10 の実績と予測で通知）。予算はアカウント全体で数えるので、ステージごとには作らない | なし |
 
 ### 秘密情報
 
