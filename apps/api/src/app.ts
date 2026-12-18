@@ -4,6 +4,7 @@ import type { Deps } from './deps';
 import type { Config } from './env';
 import { HttpError } from './errors';
 import { meRoutes } from './routes/me';
+import { userDataRoutes } from './routes/user-data';
 import { videoRoutes } from './routes/videos';
 import { youtubeRoutes } from './routes/youtube';
 
@@ -28,6 +29,7 @@ export function createApp(config: Config, deps: Deps) {
     .get('/health', (c) => c.json({ ok: true, stage: config.stage }))
     .use(identify)
     .route('/me', meRoutes)
+    .route('/me', userDataRoutes)
     .route('/videos', videoRoutes)
     .route('/youtube', youtubeRoutes);
 
