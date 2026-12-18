@@ -1,11 +1,12 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { BatchGetCommand, BatchWriteCommand, DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DynamoDBDocumentClient, ScanCommand } from '@aws-sdk/lib-dynamodb';
 
 type Item = Record<string, unknown> & { PK: string; SK: string };
 
 export interface Writer {
   table: string;
-  getExisting(keys: { PK: string; SK: string }[], projection: string): Promise<Map<string, Item>>;
+  /** 既存の動画（META・STATS）と名前の索引 */
+  scanExisting(): Promise<Map<string, Item>>;
   putAll(items: Item[], onProgress?: (done: number) => void): Promise<void>;
 }
 
@@ -26,35 +27,23 @@ export function createWriter(
   );
   return {
     table,
-    async getExisting(keys, projection) {
+    async scanExisting() {
+      // 1件ずつ調べると読み取り容量を使い切るので、テーブルを1回 Scan する（容量はデータの大きさで決まる）
       const found = new Map<string, Item>();
-      for (let i = 0; i < keys.length; i += 100) {
-        let pending: Record<string, unknown>[] = keys.slice(i, i + 100);
-        for (let attempt = 0; pending.length; attempt++) {
-          const res = await doc.send(
-            new BatchGetCommand({
-              RequestItems: {
-                [table]: {
-                  Keys: pending,
-                  ProjectionExpression: projection,
-                  ExpressionAttributeNames: projection.includes('#')
-                    ? Object.fromEntries(
-                        projection
-                          .split(',')
-                          .map((p) => p.trim())
-                          .filter((p) => p.startsWith('#'))
-                          .map((p) => [p, p.slice(1)]),
-                      )
-                    : undefined,
-                },
-              },
-            }),
-          );
-          for (const item of (res.Responses?.[table] ?? []) as Item[]) found.set(keyOf(item), item);
-          pending = (res.UnprocessedKeys?.[table]?.Keys ?? []) as Record<string, unknown>[];
-          if (pending.length) await sleep(200 * 2 ** Math.min(attempt, 5));
-        }
-      }
+      let startKey: Record<string, unknown> | undefined;
+      do {
+        const res = await doc.send(
+          new ScanCommand({
+            TableName: table,
+            FilterExpression: 'begins_with(PK, :video) OR begins_with(PK, :name)',
+            ProjectionExpression: 'PK, SK, createdBy, artistId',
+            ExpressionAttributeValues: { ':video': 'VIDEO#', ':name': 'ARTISTNAME#' },
+            ExclusiveStartKey: startKey,
+          }),
+        );
+        for (const item of (res.Items ?? []) as Item[]) found.set(keyOf(item), item);
+        startKey = res.LastEvaluatedKey;
+      } while (startKey);
       return found;
     },
     async putAll(items, onProgress) {
