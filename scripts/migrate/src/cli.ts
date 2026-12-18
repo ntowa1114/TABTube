@@ -47,10 +47,13 @@ async function readCsvFile(file: string) {
 async function readNameFixes(): Promise<Map<string, NameFix>> {
   const map = new Map<string, NameFix>();
   for (const row of await readCsvFile(NAME_FIX_CSV)) {
-    if (!row.original) continue;
+    const fixed = (row.fixedName ?? '').trim();
+    // 空なら案のとおり（引き継がない）
+    if (!row.original || !fixed) continue;
+    // 元の名前のままにしたらパートも動かさない
     map.set(row.original, {
-      name: (row.fixedName ?? '').trim() || row.original,
-      part: (row.part ?? '').trim() || null,
+      name: fixed,
+      part: fixed === row.original.trim() ? null : (row.part ?? '').trim() || null,
     });
   }
   return map;
