@@ -5,6 +5,7 @@ import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -33,6 +34,8 @@ export class ApiStack extends Stack {
     super(scope, id, props);
     const { stage } = props;
 
+    const youtubeKeyParam = `/tabtube/${stage}/youtube-api-key`;
+
     const logGroup = new logs.LogGroup(this, 'ApiLogs', {
       logGroupName: `/aws/lambda/tabtube-${stage}-api`,
       retention: logs.RetentionDays.ONE_MONTH,
@@ -55,6 +58,7 @@ export class ApiStack extends Stack {
         TABLE_NAME: props.table.tableName,
         USER_POOL_ID: props.userPool.userPoolId,
         USER_POOL_CLIENT_ID: props.userPoolClient.userPoolClientId,
+        YOUTUBE_API_KEY_PARAM: youtubeKeyParam,
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {
@@ -68,6 +72,22 @@ export class ApiStack extends Stack {
       },
     });
     props.table.grantReadWriteData(fn);
+    // YouTube の API キー（SSM の SecureString。AWS 管理キー aws/ssm で暗号化）
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+          `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${youtubeKeyParam}`,
+        ],
+      }),
+    );
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['kms:Decrypt'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } },
+      }),
+    );
 
     const authorizer = new HttpJwtAuthorizer(
       'CognitoAuthorizer',

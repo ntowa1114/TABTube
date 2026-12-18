@@ -3,6 +3,11 @@ export interface Config {
   tableName: string;
   userPoolId: string;
   userPoolClientId: string;
+  /** SSM のパラメータ名（Lambda）。ローカルでは YOUTUBE_API_KEY を直接使える */
+  youtubeApiKeyParam?: string;
+  youtubeApiKey?: string;
+  /** DynamoDB Local などに向けるとき */
+  dynamodbEndpoint?: string;
 }
 
 /** Lambda の環境変数（ApiStack が設定する）またはローカルの .env から読む */
@@ -17,5 +22,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tableName: get('TABLE_NAME'),
     userPoolId: get('USER_POOL_ID'),
     userPoolClientId: get('USER_POOL_CLIENT_ID'),
+    youtubeApiKeyParam: env.YOUTUBE_API_KEY_PARAM || undefined,
+    youtubeApiKey: env.YOUTUBE_API_KEY || undefined,
+    dynamodbEndpoint: env.DYNAMODB_ENDPOINT || undefined,
   };
 }

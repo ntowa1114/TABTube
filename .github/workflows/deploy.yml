@@ -19,6 +19,12 @@ jobs:
     name: dev にデプロイ
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      # API のテストで使う（トランザクションや条件付き書き込みを本物と同じ動きで確かめる）
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports:
+          - 8000:8000
     environment: dev
     permissions:
       contents: read
@@ -39,6 +45,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          DYNAMODB_ENDPOINT: http://localhost:8000
 
       - name: 通知先が設定されているか確認
         run: test -n "$TABTUBE_ALERT_EMAIL" || (echo "secrets.TABTUBE_ALERT_EMAIL がありません" && exit 1)

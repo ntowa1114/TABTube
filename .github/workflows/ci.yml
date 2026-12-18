@@ -17,6 +17,12 @@ jobs:
     name: lint・typecheck・test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # API のテストで使う（トランザクションや条件付き書き込みを本物と同じ動きで確かめる）
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports:
+          - 8000:8000
     steps:
       - uses: actions/checkout@v7
 
@@ -33,3 +39,5 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          DYNAMODB_ENDPOINT: http://localhost:8000
