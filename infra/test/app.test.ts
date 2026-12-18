@@ -1,11 +1,16 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../lib/app';
+import { buildCsp } from '../lib/web-stack';
 
 const REPO = 'ntowa1114/TABTube';
 
 function synth(context: Record<string, unknown> = {}, alertEmail?: string) {
-  const app = buildApp({ context: { githubRepo: REPO, ...context }, alertEmail });
+  const app = buildApp({
+    context: { githubRepo: REPO, ...context },
+    alertEmail,
+    webOutDir: '/nonexistent',
+  });
   return app.synth();
 }
 
@@ -203,5 +208,40 @@ describe('ApiStack', () => {
 
   it('アラームは2つ（Lambda のエラー、5xx）', () => {
     t.resourceCountIs('AWS::CloudWatch::Alarm', 2);
+  });
+});
+
+describe('WebStack', () => {
+  const t = template('tabtube-dev-web');
+
+  it('/api/* と /catalog/* の振り分け、URL の書き換え', () => {
+    t.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        DefaultRootObject: 'index.html',
+        CacheBehaviors: Match.arrayWith([
+          Match.objectLike({ PathPattern: '/api/*', AllowedMethods: Match.arrayWith(['POST']) }),
+          Match.objectLike({ PathPattern: '/catalog/*' }),
+        ]),
+        DefaultCacheBehavior: Match.objectLike({
+          ViewerProtocolPolicy: 'redirect-to-https',
+          FunctionAssociations: [Match.objectLike({ EventType: 'viewer-request' })],
+        }),
+        CustomErrorResponses: [
+          {
+            ErrorCode: 404,
+            ResponseCode: 404,
+            ResponsePagePath: '/404.html',
+            ErrorCachingMinTTL: 60,
+          },
+        ],
+      }),
+    });
+  });
+
+  it('CSP に YouTube の埋め込みと Cognito を許可', () => {
+    const csp = buildCsp('tabtube-dev.auth.ap-northeast-1.amazoncognito.com', 'ap-northeast-1');
+    expect(csp).toContain('frame-src https://www.youtube.com https://www.youtube-nocookie.com');
+    expect(csp).toContain('https://tabtube-dev.auth.ap-northeast-1.amazoncognito.com');
+    expect(csp).toContain("frame-ancestors 'none'");
   });
 });

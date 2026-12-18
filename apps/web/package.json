@@ -1,0 +1,22 @@
+{
+  "name": "@tabtube/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "利用者向けの Web アプリ。Next.js の静的書き出し（output: 'export'）",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tabtube/shared": "workspace:*",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
+  }
+}

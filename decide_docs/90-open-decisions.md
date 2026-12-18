@@ -32,6 +32,9 @@
 | A-07 | 区間は1動画50件まで | 上限がないと1項目のサイズや一覧の表示が崩れる。キーで呼べるのは1〜9 |
 | A-08 | 再取得ジョブは25日より古いものを毎日 | 規約の30日に余裕を持たせる |
 | A-09 | ローカルの API 開発は dev 環境の DynamoDB を使い、テストは DynamoDB Local（Docker がなければ `aws-sdk-client-mock`） | 個人開発で環境を増やしすぎないため。Docker の有無を P1-3 で確認する |
+| A-10 | CSP の `script-src` に `'unsafe-inline'` を入れる | Next.js の静的書き出しはページごとにインラインスクリプト（RSC のデータ）を埋め込む。ハッシュを列挙すると CloudFront のヘッダーの長さの上限を超える。XSS 対策は、React のエスケープ、`dangerouslySetInnerHTML` を使わないこと、`frame-ancestors 'none'`・`object-src 'none'`・`base-uri 'self'` で補う（12/18） |
+| A-11 | WAF は入れない（当面） | 無料プランでは CloudFront の定額プラン（WAF 込み）が使えず、WAF 単体は月 $5 以上かかる。流量制限は API Gateway のスロットリング（20 req/s）と YouTube 検索の1人1日10回で代える。有料プランに切り替えたら定額プランで WAF を付ける（12/18） |
+| A-12 | CloudFront の 404 ページはディストリビューション全体に効くので、API の 404 も本文が HTML になる | フロントの API クライアントは、404 を本文に関係なく `not_found` として扱う。API は 403 を使わない（12/18） |
 
 ## C. 後で決めればよいこと
 

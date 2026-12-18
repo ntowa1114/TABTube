@@ -9,6 +9,7 @@
 | `tabtube-{stage}-data` | dev・prod ごと | DynamoDB テーブル `tabtube-{stage}`（GSI1、Streams、TTL、PITR）、カタログ用 S3 バケット |
 | `tabtube-{stage}-auth` | dev・prod ごと | Cognito ユーザープール（Essentials、Google ログインのみ）、マネージドログイン `tabtube-{stage}.auth.ap-northeast-1.amazoncognito.com`、`admin` グループ |
 | `tabtube-{stage}-api` | dev・prod ごと | HTTP API（`/api/v1/health` 以外は Cognito の JWT 必須、dev だけ localhost:3000 の CORS）、Lambda `tabtube-{stage}-api`（`apps/api`、Node 22、arm64）、アラーム2つ（Lambda のエラー、5xx） |
+| `tabtube-{stage}-web` | dev・prod ごと | CloudFront（`/api/*` → HTTP API、`/catalog/*` → カタログのバケット、それ以外 → Web のバケット）、URL 書き換えの Function、セキュリティヘッダー（CSP など）、`apps/web/out` の配置（`_next/static` は1年、それ以外は60秒） |
 
 予算はアカウント全体で数えるので、ステージごとではなく `tabtube-account` に入れています。
 
@@ -54,10 +55,11 @@ export AWS_PROFILE=tabtube
 export TABTUBE_ALERT_EMAIL=<通知を受け取るアドレス>
 
 pnpm --filter @tabtube/infra cdk deploy tabtube-account
+pnpm --filter @tabtube/web build   # WebStack が apps/web/out を配置する
 pnpm --filter @tabtube/infra cdk deploy -c stage=dev 'tabtube-dev-*'
 
-# Web の配信元（CloudFront の URL）ができたら、ログイン後に戻る先として足す
-pnpm --filter @tabtube/infra cdk deploy -c stage=dev -c 'webOrigins:dev=["https://xxxx.cloudfront.net"]' tabtube-dev-auth
+# Web の配信元（CloudFront の URL）ができたら、cdk.json の context "webOrigins:{stage}" に足して
+# Cognito のログイン後の戻り先に入れる（dev は https://d240ihcm29k1dn.cloudfront.net）
 ```
 
 デプロイ後、AWS から「Subscription Confirmation」のメールが届くので、リンクを押して購読を有効にします。
