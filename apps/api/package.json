@@ -1,0 +1,24 @@
+{
+  "name": "@tabtube/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API（/api/v1）。Hono を Lambda とローカルの Node サーバーで動かす",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/local.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/aws-lambda": "^1.0.3",
+    "@tabtube/shared": "workspace:*",
+    "aws-jwt-verify": "^5.2.1",
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@types/aws-lambda": "^8.10.165",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,5 +1,6 @@
 import { App, Tags } from 'aws-cdk-lib';
 import { AccountStack } from './account-stack';
+import { ApiStack } from './api-stack';
 import { AuthStack } from './auth-stack';
 import { DataStack } from './data-stack';
 import { isStage, REGION } from './config';
@@ -64,7 +65,17 @@ export function buildApp(options: BuildAppOptions = {}): App {
     description: `TABTube ${stage}: Cognito user pool with Google sign-in`,
   });
 
+  const api = new ApiStack(app, `tabtube-${stage}-api`, {
+    env,
+    stage,
+    table: data.table,
+    userPool: auth.userPool,
+    userPoolClient: auth.client,
+    alertTopic: ops.alertTopic,
+    description: `TABTube ${stage}: HTTP API and Lambda`,
+  });
+
   Tags.of(app).add('app', 'tabtube');
-  for (const stack of [ops, data, auth]) Tags.of(stack).add('stage', stage);
+  for (const stack of [ops, data, auth, api]) Tags.of(stack).add('stage', stage);
   return app;
 }

@@ -170,3 +170,38 @@ describe('AuthStack', () => {
     t.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'admin' });
   });
 });
+
+describe('ApiStack', () => {
+  const t = template('tabtube-dev-api');
+
+  it('Lambda は Node 22、arm64、512MB', () => {
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'tabtube-dev-api',
+      Runtime: 'nodejs22.x',
+      Architectures: ['arm64'],
+      MemorySize: 512,
+    });
+  });
+
+  it('JWT オーソライザーは Cognito のユーザープール', () => {
+    t.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', {
+      AuthorizerType: 'JWT',
+      JwtConfiguration: Match.objectLike({ Issuer: Match.anyValue() }),
+    });
+  });
+
+  it('health だけ認証なし、それ以外は JWT 必須', () => {
+    const routes = Object.values(t.findResources('AWS::ApiGatewayV2::Route')).map(
+      (r) => (r as { Properties: { RouteKey: string; AuthorizationType?: string } }).Properties,
+    );
+    for (const r of routes) {
+      if (r.RouteKey === 'GET /api/v1/health') expect(r.AuthorizationType ?? 'NONE').toBe('NONE');
+      else expect(r.AuthorizationType).toBe('JWT');
+    }
+    expect(routes.some((r) => r.RouteKey === 'GET /api/v1/{proxy+}')).toBe(true);
+  });
+
+  it('アラームは2つ（Lambda のエラー、5xx）', () => {
+    t.resourceCountIs('AWS::CloudWatch::Alarm', 2);
+  });
+});

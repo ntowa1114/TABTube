@@ -146,7 +146,7 @@ interface Catalog {
 
 | メソッド・パス | 認証 | 内容 |
 | --- | --- | --- |
-| `GET /me` | 必須 | sub、名前、アイコンURL、isAdmin |
+| `GET /me` | 必須 | `{ sub, isAdmin }`。名前とアイコンはアクセストークンに入らないので、フロントが IDトークンから読む（A-04） |
 | `DELETE /me` | 必須 | アカウント削除 |
 | `GET /me/favorites` | 必須 | お気に入りの youtubeId 一覧（新しい順） |
 | `PUT /me/favorites/{youtubeId}` / `DELETE …` | 必須 | 追加・削除（冪等） |
