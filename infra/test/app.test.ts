@@ -245,3 +245,20 @@ describe('WebStack', () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 });
+
+describe('JobsStack', () => {
+  const t = template('tabtube-dev-jobs');
+
+  it('カタログ生成は Streams（META の変更だけ、30秒まとめ）と毎時で起動', () => {
+    t.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      MaximumBatchingWindowInSeconds: 30,
+      FilterCriteria: {
+        Filters: [
+          { Pattern: Match.stringLikeRegexp('VIDEO#') },
+          { Pattern: Match.stringLikeRegexp('ARTIST#') },
+        ],
+      },
+    });
+    t.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 hour)' });
+  });
+});

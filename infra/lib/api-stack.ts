@@ -1,6 +1,4 @@
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -9,14 +7,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
-import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as sns from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import type { Stage } from './config';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { createNodeFunction } from './node-function';
 
 export interface ApiStackProps extends StackProps {
   stage: Stage;
@@ -36,39 +30,16 @@ export class ApiStack extends Stack {
 
     const youtubeKeyParam = `/tabtube/${stage}/youtube-api-key`;
 
-    const logGroup = new logs.LogGroup(this, 'ApiLogs', {
-      logGroupName: `/aws/lambda/tabtube-${stage}-api`,
-      retention: logs.RetentionDays.ONE_MONTH,
-      removalPolicy: RemovalPolicy.DESTROY,
-    });
-
-    const fn = new nodejs.NodejsFunction(this, 'ApiFunction', {
+    const fn = createNodeFunction(this, 'ApiFunction', {
       functionName: `tabtube-${stage}-api`,
-      entry: path.join(repoRoot, 'apps/api/src/lambda.ts'),
-      handler: 'handler',
-      projectRoot: repoRoot,
-      depsLockFilePath: path.join(repoRoot, 'pnpm-lock.yaml'),
-      runtime: lambda.Runtime.NODEJS_22_X,
-      architecture: lambda.Architecture.ARM_64,
-      memorySize: 512,
-      timeout: Duration.seconds(10),
-      logGroup,
+      entry: 'apps/api/src/lambda.ts',
+      logGroupId: 'ApiLogs',
       environment: {
         STAGE: stage,
         TABLE_NAME: props.table.tableName,
         USER_POOL_ID: props.userPool.userPoolId,
         USER_POOL_CLIENT_ID: props.userPoolClient.userPoolClientId,
         YOUTUBE_API_KEY_PARAM: youtubeKeyParam,
-        NODE_OPTIONS: '--enable-source-maps',
-      },
-      bundling: {
-        format: nodejs.OutputFormat.ESM,
-        target: 'node22',
-        minify: true,
-        sourceMap: true,
-        // ESM で require を使う依存のため
-        banner:
-          "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
       },
     });
     props.table.grantReadWriteData(fn);
