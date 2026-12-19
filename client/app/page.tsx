@@ -7,27 +7,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link'
 import FavoriteButton from '@/components/FavoriteButton'
 
-//URLからYouTube IDを抽出する関数
-const extractYoutubeId = (url: string) => {
-  if (!url) return null;
-
-  // 1. まずは一般的なYouTube URLのパターンを試す
-  const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
-  const matches = url.match(regex);
-
-  if (matches && matches[1]) {
-    return matches[1];
-  }
-
-  // 2. パターンに漏れた場合でも、11桁のIDが直接入力されている可能性を考慮
-  // (IDは英数字、ハイフン、アンダースコアの組み合わせ)
-  if (url.length === 11) {
-    return url;
-  }
-
-  return null;
-};
-
 type Video = {
   id: number;
   youtube_id: string;
@@ -41,12 +20,6 @@ export default function Home() {
   const [searchWord, setSearchWord] = useState("");
   const [videos, setVideos] = useState<Video[]>([]);
   const [selectedInstrument, setSelectedInstrument] = useState("all");
-  const [newVideo, setNewVideo] = useState({
-    youtube_id: "",
-    title: "",
-    artist_name: "",
-    instrument: ""
-  });
   const [sortType, setSortType] = useState('newest');
   const [displayCount, setDisplayCount] = useState(10);
   const [searchedWord, setSearchedWord] = useState("");
@@ -82,51 +55,11 @@ export default function Home() {
 
   const homeRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const formRef = useRef<HTMLDivElement>(null);
 
   //スクロール関数
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>) => {
     ref.current?.scrollIntoView({ behavior: 'smooth' });
   };
-  const handleSubmit = async (e: React.FormEvent) => {
-    console.log("新規登録を開始します")
-    e.preventDefault();
-
-    console.log("入力されたURL:", newVideo.youtube_id);
-    const videoId = extractYoutubeId(newVideo.youtube_id);
-    console.log("抽出されたID:", videoId); // ここが null だと弾かれます
-
-    if (!videoId) {
-      alert(`YouTube IDを抽出できませんでした。\n入力: ${newVideo.youtube_id}`);
-      return;
-    }
-
-    const submitData = {
-      ...newVideo,
-      youtube_id: videoId //youtube_idに上書き
-    };
-
-    try {
-      const response = await fetch('/api/videos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(submitData),
-
-      });
-
-      if (response.ok) {
-        alert("登録完了");
-        setNewVideo({ youtube_id: "", title: "", artist_name: "", instrument: "Guitar" });
-        //登録後再読み込み
-        const res = await fetch('/api/videos');
-        const data = await res.json();
-        setVideos(data);
-      }
-    } catch (error) {
-      console.error("登録失敗", error);
-    }
-  }
-
   //画面が表示されたとき
   useEffect(() => { //useEffectにより変更によるリロードを最小限に抑える
     const fetchVideos = async () => {
@@ -233,7 +166,6 @@ export default function Home() {
           <nav className="flex flex-1 gap-2 sm:gap-4 text-xs sm:text-[15px] font-medium text-gray-600">
             <button onClick={handleReset} className="hover:text-pink-600 transition cursor-pointer">ホーム</button>
             <button onClick={() => { setSortType('newest'); scrollTo(listRef) }} className="hover:text-pink-600 transition cursor-pointer">新着動画</button>
-            <button onClick={() => scrollTo(formRef)} className="hover:text-pink-600 transition cursor-pointer">新規登録</button>
           </nav>
           <div className="relative">
             {user ?(
@@ -408,85 +340,8 @@ export default function Home() {
           </div>
 
         </section>
-        {/*新規登録フォームセクション*/}
-        <section className="mt-20 mb-32 px-4">
-          <div ref={formRef} className="text-center mb-10">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">お探しの曲が見つかりませんか？</h2>
-            <p className="text-gray-500">新しいTAB譜動画を登録しましょう！</p>
-          </div>
-          <div className="max-w-2xl mx-auto bg-white p-4 sm:p-8 rounded-3xl border border-gray-100 shadow-xl shadow-purple-500/5">
-            <div className="flex items-center gap-2 mb-8 pb-4 border-b border-gray-50">
-
-              <h3 className="font-bold text-lg text-gray-800">【新規登録フォーム】</h3>
-            </div>
-            <form onSubmit={handleSubmit} >
-              {/*URL*/}
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-gray-700 ml-1">YouTubeリンク/動画ID</label>
-                <input
-                  type="text"
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-transparent outline-none focus:bg-white focus:border-pink-300 focus:ring-4 focus:ring-purple-50 transition-all placeholder-gray-400"
-                  value={newVideo.youtube_id}
-                  onChange={(e) => setNewVideo({ ...newVideo, youtube_id: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/*曲名*/}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-gray-700 ml-1">曲名</label>
-                  <input
-                    type="text"
-                    placeholder="曲名"
-                    className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-transparent outline-none focus:bg-white focus:border-pink-300 focus:ring-4 focus:ring-purple-50 transition-all"
-                    value={newVideo.title}
-                    onChange={(e) => setNewVideo({ ...newVideo, title: e.target.value })}
-                    required
-                  />
-                </div>
-                {/*アーティスト名*/}
-                <div>
-                  <label className="text-sm font-bold text-gray-700 ml-1">アーティスト名</label>
-                  <input
-                    type="text"
-                    placeholder="アーティスト名"
-                    className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-transparent outline-none focus:bg-white focus:border-pink-300 focus:ring-4 focus:ring-purple-50 transition-all"
-                    value={newVideo.artist_name}
-                    onChange={(e) => setNewVideo({ ...newVideo, artist_name: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-              {/*楽器*/}
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-gray-700 ml-1">楽器</label>
-                <select
-                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-transparent outline-none focus:bg-white focus:border-pink-300 focus:ring-4 focus:ring-purple-50 transition-all appearance-none cursor-pointer"
-                  value={newVideo.instrument}
-                  onChange={(e) => setNewVideo({ ...newVideo, instrument: e.target.value })}
-                >
-                  <option value="" disabled>楽器を選択してください</option>
-                  <option value="Guitar">ギター</option>
-                  <option value="Bass">ベース</option>
-
-                </select>
-
-              </div>
-              <div className="pt-4">
-                <button type="submit" className="w-full py-4 bg-pink-300 text-white rounded-2xl font-bold text-lg hover:bg-purple-600 transition-all shadow-lg hover:shadow-purple-200 active:scale-[0.98]">
-                  登録
-                </button>
-              </div>
-
-
-
-
-
-            </form>
-
-          </div>
-
+        <section className="mt-20 mb-32 px-4 text-center">
+          <p className="text-gray-500">リニューアルの準備のため、動画の新規登録は終了しました。</p>
         </section>
       </main>
     </div>

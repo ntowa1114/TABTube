@@ -44,20 +44,3 @@ export async function GET(request: NextRequest) {
     return NextResponse.json([], { status: 500 });
   }
 }
-
-export async function POST(request: NextRequest) {
-  const { youtube_id, title, artist_name, instrument } = await request.json();
-  try {
-    const queryText = `
-      INSERT INTO public.videos (youtube_id, title, artist_name, instrument)
-      VALUES ($1, $2, $3, $4)
-      RETURNING *;
-    `;
-    const values = [youtube_id, title, artist_name, instrument];
-    const result = await pool.query(queryText, values);
-    return NextResponse.json(result.rows[0], { status: 201 });
-  } catch (error) {
-    console.error('登録エラー:', error);
-    return NextResponse.json({ error: '保存に失敗しました' }, { status: 500 });
-  }
-}
