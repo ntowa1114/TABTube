@@ -170,6 +170,17 @@ describe('AuthStack', () => {
     });
   });
 
+  it('prod には、手元の Web からログインできない', () => {
+    const prod = template('tabtube-prod-auth', {
+      stage: 'prod',
+      'webOrigins:prod': ['https://d222222abcdef8.cloudfront.net'],
+    });
+    prod.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      CallbackURLs: ['https://d222222abcdef8.cloudfront.net/auth/callback/'],
+      LogoutURLs: ['https://d222222abcdef8.cloudfront.net/'],
+    });
+  });
+
   it('マネージドログインのドメインと admin グループ', () => {
     t.hasResourceProperties('AWS::Cognito::UserPoolDomain', {
       Domain: 'tabtube-dev',

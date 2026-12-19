@@ -1,6 +1,6 @@
 name: Deploy
 
-# main にマージされたら dev にデプロイする。prod は P6 で、承認付きのジョブとして足す
+# main にマージされたら dev にデプロイし、ブラウザでの動作確認まで通ったら、承認を待って prod にデプロイする
 on:
   push:
     branches: [main]
@@ -8,90 +8,28 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  # デプロイは途中で止めない（順番に実行する）
-  group: deploy-dev
-  cancel-in-progress: false
+  id-token: write # 呼び出し先で、OIDC で AWS のロールを引き受ける
 
 jobs:
-  deploy-dev:
-    name: dev にデプロイ
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      # API のテストで使う（トランザクションや条件付き書き込みを本物と同じ動きで確かめる）
-      dynamodb:
-        image: amazon/dynamodb-local:latest
-        ports:
-          - 8000:8000
-    environment: dev
-    permissions:
-      contents: read
-      id-token: write # OIDC で AWS のロールを引き受ける
-    env:
-      AWS_REGION: ap-northeast-1
-      # 予算アラート・エラー通知の送り先（未設定だと購読が消えるので必須）
-      TABTUBE_ALERT_EMAIL: ${{ secrets.TABTUBE_ALERT_EMAIL }}
-      # 管理画面のパス。ログは公開されるので、伏せ字になるようシークレットで渡す（なければ配置しない）
-      TABTUBE_ADMIN_PATH: ${{ secrets.TABTUBE_ADMIN_PATH }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+  dev:
+    uses: ./.github/workflows/deploy-stage.yml
+    with:
+      stage: dev
+    secrets: inherit
+    # デプロイは途中で止めない（順番に実行する）。prod の承認待ちで dev を止めないよう、環境ごとに分ける
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-        env:
-          DYNAMODB_ENDPOINT: http://localhost:8000
-
-      - name: 通知先が設定されているか確認
-        run: test -n "$TABTUBE_ALERT_EMAIL" || (echo "secrets.TABTUBE_ALERT_EMAIL がありません" && exit 1)
-
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ap-northeast-1
-
-      # ブラウザに配る公開値。Web に埋め込むので、書き出しの前に認証のスタックから読む
-      - name: 認証の設定を読む
-        run: |
-          out() {
-            value=$(aws cloudformation describe-stacks --stack-name tabtube-dev-auth \
-              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text)
-            test -n "$value" || { echo "tabtube-dev-auth の出力に $1 がありません" >&2; return 1; }
-            echo "$2=$value" >> "$GITHUB_ENV"
-          }
-          out UserPoolId NEXT_PUBLIC_USER_POOL_ID
-          out UserPoolClientId NEXT_PUBLIC_USER_POOL_CLIENT_ID
-          out AuthDomain NEXT_PUBLIC_AUTH_DOMAIN
-
-      - name: Web を書き出す
-        env:
-          # トップの使い方動画。GitHub の変数に入れると出る（なければ出さない）
-          NEXT_PUBLIC_INTRO_VIDEO_ID: ${{ vars.NEXT_PUBLIC_INTRO_VIDEO_ID }}
-        run: pnpm --filter @tabtube/web --filter @tabtube/admin build
-
-      - name: CDK でデプロイ
-        working-directory: infra
-        run: pnpm cdk deploy -c stage=dev 'tabtube-dev-*' --require-approval never --progress events
-
-      - name: 動作確認
-        run: |
-          url=$(aws cloudformation describe-stacks --stack-name tabtube-dev-web \
-            --query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text)
-          echo "Web: $url"
-          echo "SMOKE_BASE_URL=$url" >> "$GITHUB_ENV"
-          curl -fsS "$url/" > /dev/null
-          curl -fsS "$url/home/" > /dev/null
-          curl -fsS "$url/api/v1/health" | grep -q '"ok":true'
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/me")" = 401
-
-      - run: pnpm --filter @tabtube/e2e exec playwright install --with-deps --only-shell chromium
-      - name: ブラウザで動作確認
-        run: pnpm --filter @tabtube/e2e smoke
+  # 承認は GitHub Environments の prod に設定する（Required reviewers）。
+  # prod の環境ができるまでは、リポジトリの変数 PROD_ENABLED を入れずに止めておく
+  prod:
+    needs: dev
+    if: vars.PROD_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-stage.yml
+    with:
+      stage: prod
+    secrets: inherit
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
