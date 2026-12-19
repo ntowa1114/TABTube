@@ -72,11 +72,18 @@ export function Sidebar({ pathname, compact }: { pathname: string; compact?: boo
   );
 }
 
-/** スマホ・タブレット縦（1024px 未満）の下のナビゲーション */
-export function TabBar({ pathname }: { pathname: string }) {
+/** スマホ・タブレット縦（1024px 未満）の下のナビゲーション。away なら画面の下に隠しておく */
+export function TabBar({ pathname, away }: { pathname: string; away?: boolean }) {
   const tabs = useTabs(pathname);
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <div
+      className={cx(
+        'fixed inset-x-0 bottom-0 z-20 bg-bg pb-[env(safe-area-inset-bottom)] duration-240 ease-standard lg:hidden',
+        away
+          ? 'invisible translate-y-full transition-[translate,visibility]'
+          : 'transition-[translate]',
+      )}
+    >
       <PracticingBar className="border-t" />
       <nav aria-label={copy.nav.label} className="flex border-t border-border">
         {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (

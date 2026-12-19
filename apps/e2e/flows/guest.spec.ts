@@ -30,6 +30,22 @@ test('A点とB点の間を繰り返す', async ({ page }) => {
   expect(seeks[0]).toBeLessThan(2.5);
 });
 
+test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({ page }) => {
+  await openPlayer(page);
+  const nav = page.getByRole('navigation', { name: 'メインメニュー' });
+  await expect(nav).toHaveCount(0);
+  await page.keyboard.press('m');
+  await expect(nav).toBeVisible();
+  // 動き終わるまで待つ
+  await page.waitForTimeout(300);
+  const menu = (await nav.boundingBox())!;
+  const video = (await page.locator('iframe').boundingBox())!;
+  const apart = menu.x + menu.width <= video.x || menu.y >= video.y + video.height;
+  expect(apart).toBe(true);
+  await page.keyboard.press('m');
+  await expect(nav).toHaveCount(0);
+});
+
 test('連続再生をオンにすると、曲が終わったら次の曲を再生する', async ({ page, api }) => {
   const list = '01ARZ3NDEKTSV4RRFFQ69G5FPL';
   const song = (youtubeId: string, songTitle: string, pos: string) => ({
