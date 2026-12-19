@@ -106,7 +106,7 @@
   --text-section: 18px; --text-section--line-height: 1.4; /* 「新着」などの節見出し */
   --text-title: 24px;  --text-title--line-height: 1.35;  /* 画面見出し・プレイヤーの曲名 */
   --text-time: 26px;   --text-time--line-height: 1.2;    /* 時刻（パネル内） */
-  --text-time-lg: 32px; --text-time-lg--line-height: 1.1; /* プレイヤー操作バーの現在時刻 */
+  --text-time-lg: 32px; --text-time-lg--line-height: 1.1; /* プレイヤーの操作パネルの現在時刻 */
   --text-hero: 48px;   --text-hero--line-height: 1.3;    /* トップのキャッチコピー（スマホ32px） */
 
   /* 余白は 4px 単位（Tailwind の spacing 既定 0.25rem=4px をそのまま使う） */
@@ -164,7 +164,7 @@ html { font-family: var(--font-sans); background: var(--color-bg); color: var(--
 
 | 項目 | 値 |
 | --- | --- |
-| タップ対象 | PCのコントロール 32px、タッチ環境 44px 以上、プレイヤーの主要操作 48px 以上（PCの操作バーは44px） |
+| タップ対象 | PCのコントロール 32px、タッチ環境 44px 以上、プレイヤーの主要操作 48px 以上（PCの操作パネルは44px） |
 | ヘッダーの高さ | PC 60px（プレイヤーは48px）、スマホ 56px |
 | サイドバーの幅 | 240px |
 | 下部タブバーの高さ | 56px ＋ `env(safe-area-inset-bottom)` |

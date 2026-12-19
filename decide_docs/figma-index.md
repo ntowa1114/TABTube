@@ -3,7 +3,7 @@
 - ファイル：https://www.figma.com/design/DHhrpww74tJ44WuAs3svH0/ （Page 1）
 - ノードIDは **2026-12-16 時点**のもの。その後ユーザーが修正・追加したフレームはここに載っていない（[README](README.md#未確認事項figmaの最新版と照合が必要) を参照）
 - 見た目の確認：Figma MCP の `get_screenshot`（fileKey と nodeId を渡す）。コード化するときは `figma-design-to-code` スキルを読んでから `get_design_context`
-- **プレイヤー（S-04 …）のフレームは古い案**。プレイヤーは `assets/S-04_player_PC_v2*.png` と [05-player.md](05-player.md) に従う
+- **プレイヤー（S-04 …）のフレームは古い案**。プレイヤーは [05-player.md](05-player.md) に従う
 - サイドバーの「ワークスペース」見出しは古いフレームに残っている。実装では付けない
 
 

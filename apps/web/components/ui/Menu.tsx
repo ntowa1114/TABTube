@@ -21,10 +21,12 @@ interface MenuProps {
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   align?: 'start' | 'end';
+  /** 一覧の高さの上限（px）。下に収めて、上へ出さないようにする */
+  maxHeight?: number;
 }
 
 /** 押した要素の下に出すメニュー。上下・Home・End で移動し、Enter で選ぶ */
-export function Menu({ label, items, anchorRef, onClose, align = 'end' }: MenuProps) {
+export function Menu({ label, items, anchorRef, onClose, align = 'end', maxHeight }: MenuProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const buttons = () =>
     Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
@@ -60,6 +62,7 @@ export function Menu({ label, items, anchorRef, onClose, align = 'end' }: MenuPr
         ref={listRef}
         role="menu"
         aria-label={label}
+        style={maxHeight === undefined ? undefined : { maxHeight }}
         onKeyDown={onKeyDown}
         className="flex max-h-[min(50dvh,360px)] max-w-[min(340px,calc(100vw-2rem))] min-w-45 flex-col overflow-y-auto"
       >

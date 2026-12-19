@@ -60,13 +60,19 @@ export function PointEditor({ point, anchorRef, onClose }: PointEditorProps) {
       aria-labelledby={`${id}-title`}
       className={
         desktop
-          ? 'w-[290px] p-4'
+          ? 'w-[330px] p-3'
           : 'rounded-b-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] phone-landscape:left-[55%]'
       }
     >
-      <h3 id={`${id}-title`} className="text-item font-bold">
-        {t.adjust[point]}
-      </h3>
+      {/* エラーは見出しの横に出す。下に足すと高くなり、動画に重なる */}
+      <div className="flex h-5 items-center justify-between gap-2">
+        <h3 id={`${id}-title`} className="shrink-0 text-body font-bold">
+          {t.adjust[point]}
+        </h3>
+        <p id={`${id}-error`} role="alert" className="text-right text-meta text-danger">
+          {error}
+        </p>
+      </div>
       <div className="mt-2 grid grid-cols-4 gap-2">
         {STEPS.map(({ delta, label }) => (
           <button
@@ -118,9 +124,6 @@ export function PointEditor({ point, anchorRef, onClose }: PointEditorProps) {
           {t.useCurrent}
         </button>
       </div>
-      <p id={`${id}-error`} role="alert" className="text-meta text-danger not-empty:mt-2">
-        {error}
-      </p>
     </Popover>
   );
 }

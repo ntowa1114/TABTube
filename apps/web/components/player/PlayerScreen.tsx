@@ -3,7 +3,7 @@
 import { isInstrument, isYoutubeId, type Instrument, type VideoSummary } from '@tabtube/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAuth, usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
 import { DocumentTitle } from '@/components/DocumentTitle';
 import { LoadError } from '@/components/LoadError';
@@ -16,6 +16,9 @@ import { ApiRequestError } from '@/lib/api/errors';
 import { copy } from '@/lib/copy';
 import { watchHref } from '@/lib/links';
 import { player, usePlayer } from '@/lib/player/controller';
+import type { VideoCardActions } from '@/components/VideoCard';
+import type { Point } from '@/lib/player/ab-loop';
+import { draftOf } from '@/lib/player/draft';
 import { matchShortcut, type ShortcutAction } from '@/lib/player/shortcuts';
 import { playerUi, usePlayerUi, type PlayerTarget } from '@/lib/player/ui';
 import { useRecordHistory } from '@/lib/player/use-record-history';
@@ -23,13 +26,12 @@ import { useLibrary } from '@/lib/use-library';
 import { useLoops } from '@/lib/use-me';
 import { replaceQuery } from '@/lib/use-url';
 import { useVideoActions } from '@/lib/use-video-actions';
-import { ControlBar } from './ControlBar';
 import { InfoCard } from './InfoCard';
 import { NothingOpen } from './NothingOpen';
+import { PracticePanel } from './PracticePanel';
 import { SectionsPanel } from './SectionsPanel';
 import { SetlistCard, useSetlist } from './Setlist';
 import { ShortcutsDialog } from './ShortcutsDialog';
-import { Timeline } from './Timeline';
 import { VideoArea } from './VideoArea';
 
 function parseTarget(params: URLSearchParams): PlayerTarget | null {
@@ -106,13 +108,18 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
   const { youtubeId, playlistId } = target;
   const { video, missing, error, retry } = useVideo(youtubeId);
   const { favoriteIds, actions } = useVideoActions();
+  const { status } = useAuth();
   const requireAuth = useRequireAuth();
   const toast = useToast();
   const loops = useLoops(youtubeId);
   const setlist = useSetlist(playlistId, target);
   const blocked = usePlayerUi((s) => s.keysBlocked);
   const unavailable = usePlayer((s) => s.status === 'unavailable');
-  const [saving, setSaving] = useState(false);
+  const [focusDraft, setFocusDraft] = useState(false);
+  const a = usePlayer((s) => s.a);
+  const b = usePlayer((s) => s.b);
+  const loopId = usePlayer((s) => s.loopId);
+  const draft = draftOf({ a, b, loopId }, loops.data);
   const instrument: Instrument | null =
     target.instrument && (!video || video.instruments.includes(target.instrument))
       ? target.instrument
@@ -149,17 +156,42 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
     });
   }, [active, video, instrument, youtubeId, playlistId]);
 
-  const openSave = () => {
-    const { a, b } = player.store.get();
-    if (a === null || b === null) return;
-    if (requireAuth({ type: 'saveLoop', youtubeId, a, b })) setSaving(true);
+  /** 下書きの名前の欄へ移る。未ログインなら先にログインをお願いする */
+  const saveDraft = () => {
+    if (!draft || draft.kind === 'half') return;
+    const { a, b } = draft;
+    if (requireAuth({ type: 'saveLoop', youtubeId, a, b })) setFocusDraft(true);
     else player.pause(); // ログインのお願いは動画に重なるので、止めてから見せる
   };
   usePendingAction('saveLoop', ({ youtubeId: saved, a, b }) => {
     if (saved !== youtubeId) return;
     player.restoreLoop(youtubeId, a, b);
-    setSaving(true);
+    setFocusDraft(true);
   });
+  const onDraftFocused = useCallback(() => setFocusDraft(false), []);
+
+  const setPoint = (point: Point) => {
+    if (!player.setPoint(point, player.now())) {
+      toast({ message: copy.player.order, tone: 'error' });
+    }
+  };
+  const pauseForLogin = () => {
+    if (status === 'guest') player.pause();
+  };
+  const infoActions: VideoCardActions = {
+    onToggleFavorite: (v) => {
+      pauseForLogin();
+      actions.onToggleFavorite(v);
+    },
+    onAddToPlaylist: (v, i) => {
+      pauseForLogin();
+      actions.onAddToPlaylist(v, i);
+    },
+    onReport: (v) => {
+      pauseForLogin();
+      actions.onReport(v);
+    },
+  };
 
   const moveSong = (direction: -1 | 1) => {
     const next = setlist.neighbor(direction);
@@ -175,9 +207,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       case 'restart':
         return player.restart();
       case 'setPoint':
-        if (!player.setPoint(action.point, player.now()))
-          toast({ message: copy.player.order, tone: 'error' });
-        return;
+        return setPoint(action.point);
       case 'toggleLoop':
         return player.toggleLoop();
       case 'clearLoop':
@@ -187,7 +217,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       case 'resetRate':
         return player.setRate(1);
       case 'saveLoop':
-        return openSave();
+        return saveDraft();
       case 'loadLoop': {
         const loop = loops.data?.[action.index];
         return loop && player.loadLoop(loop);
@@ -195,7 +225,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       case 'moveSong':
         return moveSong(action.direction);
       case 'favorite':
-        return video && actions.onToggleFavorite(video);
+        return video && infoActions.onToggleFavorite(video);
       case 'nav':
         return playerUi.set({ nav: !playerUi.get().nav });
       case 'help':
@@ -236,9 +266,18 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       className="flex min-h-[calc(100dvh-3rem)] flex-col bg-surface pb-8 phone-landscape:grid phone-landscape:grid-cols-[55%_minmax(0,1fr)] phone-landscape:content-start lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,33vw,474px)] lg:content-start lg:gap-3 lg:px-5 lg:pt-3 lg:pb-5"
     >
       {active && video && <DocumentTitle name={video.songTitle} />}
-      {/* スマホでは contents にして、操作バーを動画のすぐ下へ入れる */}
+      <InfoCard
+        className="order-4 lg:order-none lg:col-span-2"
+        video={video}
+        instrument={instrument}
+        isFavorite={favoriteIds.has(youtubeId)}
+        actions={infoActions}
+        onInstrument={(i) => replaceQuery({ i })}
+      />
+
+      {/* スマホでは contents にして、操作ボタンを動画と一緒に上へ固定する */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
-        <div className="sticky top-0 z-10 order-1 bg-video-bg phone-landscape:row-[1/span_5] phone-landscape:self-start lg:static lg:bg-transparent">
+        <div className="sticky top-0 z-10 order-1 bg-video-bg phone-landscape:row-[1/span_5] phone-landscape:self-start lg:static lg:order-none lg:bg-transparent">
           <VideoArea
             youtubeId={youtubeId}
             onReport={() => {
@@ -246,15 +285,11 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
             }}
           />
         </div>
-        <InfoCard
-          className={`${card} order-4 border-b lg:order-2`}
-          video={video}
-          instrument={instrument}
-          isFavorite={favoriteIds.has(youtubeId)}
-          actions={actions}
-          onInstrument={(i) => replaceQuery({ i })}
+        <PracticePanel
+          loops={loops.data ?? []}
+          onSetPoint={setPoint}
+          onSaveDraft={draft && draft.kind !== 'half' ? saveDraft : undefined}
         />
-        <Timeline className={`${card} order-3 border-b`} loops={loops.data ?? []} />
       </div>
 
       {/* 高さは左の列に合わせ、区間が多いときは中だけをスクロールさせる */}
@@ -275,17 +310,16 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
               youtubeId={youtubeId}
               loops={loops}
               disabled={unavailable}
-              saving={saving}
-              onSave={openSave}
-              onSaved={() => setSaving(false)}
+              draft={draft}
+              focusDraft={focusDraft}
+              onDraftFocused={onDraftFocused}
+              onLoginToSave={saveDraft}
             />
           </div>
           {playlistId && <SetlistCard className={`${card} border-b`} setlist={setlist} />}
           <LegalLinks className="flex-wrap gap-x-4 px-4 py-3 lg:px-0 lg:py-0" />
         </div>
       </div>
-
-      <ControlBar className="order-2 phone-landscape:col-start-2 lg:order-none lg:col-span-2" />
     </div>
   );
 }
