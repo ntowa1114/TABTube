@@ -262,11 +262,12 @@ function SpeedGroup() {
 /** 今の再生位置を A点・B点にする。次に押すほうを色で示す */
 function SetButton({ point, onSet }: { point: Point; onSet: (point: Point) => void }) {
   const usable = usePlayer((s) => s.status === 'ready');
+  const opened = usePlayer((s) => s.loopId !== null);
   const next = usePlayer((s) => (s.a === null ? 'a' : s.b === null ? 'b' : null));
   return (
     <button
       type="button"
-      title={`${t.setHint}（${point.toUpperCase()}）`}
+      title={`${opened ? t.setNewHint : t.setHint}（${point.toUpperCase()}）`}
       disabled={!usable}
       onClick={() => onSet(point)}
       className={button(
@@ -350,17 +351,19 @@ function LoopSwitch() {
 
 function ClearButton() {
   const usable = usePlayer((s) => s.status === 'ready' && (s.a !== null || s.b !== null));
+  const opened = usePlayer((s) => s.loopId !== null);
+  const label = opened ? t.leave : t.clear;
   return (
     <button
       type="button"
-      title={`${t.clear}（C）`}
-      aria-label={`A-B ${t.clear}`}
+      title={`${opened ? t.leaveHint : t.clear}（C）`}
+      aria-label={opened ? t.leaveHint : `A-B ${t.clear}`}
       disabled={!usable}
       onClick={() => player.clearLoop()}
       className={button('min-w-11 px-3!')}
     >
       <X size={18} aria-hidden className="lg:hidden" />
-      <span className="hidden lg:inline">{t.clear}</span>
+      <span className="hidden lg:inline">{label}</span>
     </button>
   );
 }

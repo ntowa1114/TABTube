@@ -1,12 +1,19 @@
 'use client';
 
 import { formatTime } from '@tabtube/shared';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { pointRange, type Point } from '@/lib/player/ab-loop';
 import { player, usePlayer } from '@/lib/player/controller';
-import { placeLabels, ticks } from '@/lib/player/timeline';
+import { placeLabels, sectionColors, ticks } from '@/lib/player/timeline';
 import type { Loop } from '@/lib/use-loop-mutations';
 
 /** 練習用タイムライン。押した位置へ移動し、つまみで A・B を決める */
@@ -35,6 +42,9 @@ export function Timeline({ loops }: { loops: Loop[] }) {
     return ratio * duration;
   };
   const named = loops.map((l, i) => ({ ...l, name: l.name || copy.player.sectionName(i + 1) }));
+  const colors = sectionColors(loops);
+  const sectionStyle = (id: string | null) =>
+    ({ '--section': (id && colors.get(id)) ?? 'var(--tt-accent)' }) as CSSProperties;
   const labels = placeLabels(named, duration, width);
   const rows = labels.some((l) => l.row === 1) ? 2 : 1;
   // 近すぎるときは、つまみを左右にずらして両方つかめるようにする
@@ -62,15 +72,15 @@ export function Timeline({ loops }: { loops: Loop[] }) {
                   aria-label={`${i + 1} ${l.name}`}
                   title={`${i + 1} ${l.name}`}
                   onClick={() => player.loadLoop(l)}
-                  style={{ left, maxWidth: w, top: row * 22 }}
+                  style={{ ...sectionStyle(l.loopId), left, maxWidth: w, top: row * 22 }}
                   className={cx(
                     'absolute flex h-5 items-center gap-1 rounded-[4px] px-1.5 text-meta leading-none pointer-coarse:after:absolute pointer-coarse:after:-inset-2',
-                    current
-                      ? 'bg-accent-subtle text-accent inset-ring inset-ring-accent'
-                      : 'border border-border bg-surface',
+                    current ? 'bg-(--section) text-bg' : 'border border-(--section)/50 bg-bg',
                   )}
                 >
-                  <span className="tabular font-bold">{i + 1}</span>
+                  <span className={cx('tabular font-bold', !current && 'text-(--section)')}>
+                    {i + 1}
+                  </span>
                   {!short && <span className="truncate leading-4">{l.name}</span>}
                 </button>
               );
@@ -80,14 +90,28 @@ export function Timeline({ loops }: { loops: Loop[] }) {
         <div
           title={copy.player.seekHint}
           onPointerDown={(e) => {
-            if (usable && e.button === 0) player.seek(timeAt(e.clientX));
+            if (usable && e.button === 0) player.jump(timeAt(e.clientX));
           }}
           className={cx('relative mt-1 h-7 rounded-[4px] bg-border/50', usable && 'cursor-pointer')}
         >
+          {/* 保存した区間は薄く、今の A-B はその上に濃く */}
+          {duration > 0 &&
+            loops.map((l) => (
+              <div
+                key={l.loopId}
+                data-section={l.loopId}
+                className="absolute inset-y-0 min-w-0.5 border-t-2 border-(--section) bg-(--section)/20"
+                style={{
+                  ...sectionStyle(l.loopId),
+                  left: percent(l.startSec),
+                  width: percent(l.endSec - l.startSec),
+                }}
+              />
+            ))}
           {a !== null && b !== null && (
             <div
-              className="absolute inset-y-0 bg-accent/20"
-              style={{ left: percent(a), width: percent(b - a) }}
+              className="absolute inset-y-0 bg-(--section)/35"
+              style={{ ...sectionStyle(loopId), left: percent(a), width: percent(b - a) }}
             />
           )}
           {[a, b].map(

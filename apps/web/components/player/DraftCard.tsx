@@ -8,7 +8,7 @@ import { InlineError } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { copy } from '@/lib/copy';
 import { player } from '@/lib/player/controller';
-import type { Draft } from '@/lib/player/draft';
+import { same, type Draft } from '@/lib/player/draft';
 import type { Loop, useLoopMutations } from '@/lib/use-loop-mutations';
 import { useIsDesktop } from '@/lib/use-url';
 
@@ -107,7 +107,11 @@ export function DraftCard(props: DraftCardProps) {
               { name: name.trim(), memo: (memo ?? '').trim(), startSec: a, endSec: b },
               {
                 onSuccess: (loop) => {
-                  player.setLoopId(loop.loopId);
+                  // 保存を待つ間に次の区間を決め始めていたら、そちらを残す
+                  const now = player.store.get();
+                  if (now.a !== null && now.b !== null && same(now.a, a) && same(now.b, b)) {
+                    player.setLoopId(loop.loopId);
+                  }
                   toast({ message: copy.toast.saved });
                 },
               },

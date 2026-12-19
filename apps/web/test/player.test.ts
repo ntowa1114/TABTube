@@ -4,7 +4,7 @@ import { clampPoint, resolvePoint } from '@/lib/player/ab-loop';
 import { nextRate, PlayerController } from '@/lib/player/controller';
 import { draftOf } from '@/lib/player/draft';
 import { matchShortcut } from '@/lib/player/shortcuts';
-import { placeLabels, ticks } from '@/lib/player/timeline';
+import { placeLabels, sectionColors, ticks } from '@/lib/player/timeline';
 import type { YouTubeApi } from '@/lib/player/youtube-api';
 
 const V1 = 'dQw4w9WgXcQ';
@@ -145,6 +145,31 @@ describe('PlayerController', () => {
     expect(state()).toMatchObject({ a: 10, b: 10.1 });
   });
 
+  it('保存した区間を開いたまま点を設定すると、新しい区間が始まる', async () => {
+    const { c, state } = await start();
+    c.loadLoop({ loopId: 'x', startSec: 10, endSec: 20 });
+    expect(c.markPoint('a', 60)).toBe(true);
+    expect(state()).toMatchObject({ a: 60, b: null, loop: false, loopId: null });
+    expect(c.markPoint('b', 50)).toBe(false); // A点だけのときは、逆の順番を断る
+    c.markPoint('b', 70);
+    c.markPoint('a', 62);
+    expect(state()).toMatchObject({ a: 62, b: 70, loop: true });
+    c.markPoint('a', 90);
+    expect(state()).toMatchObject({ a: 90, b: null, loop: false });
+  });
+
+  it('ループの外をゲージで選ぶと、引き戻さずにループを止める', async () => {
+    const { c, yt, tick, state } = await start();
+    c.play();
+    c.loadLoop({ loopId: 'x', startSec: 10, endSec: 20 });
+    c.jump(15);
+    expect(state().loop).toBe(true);
+    c.jump(60);
+    await tick();
+    expect(yt.time).toBe(60);
+    expect(state()).toMatchObject({ a: 10, b: 20, loop: false, loopId: 'x' });
+  });
+
   it('隠したら一時停止し、同じ動画に戻ると位置・速度・A-Bを復元する', async () => {
     const { c, yt, tick, state } = await start();
     c.play();
@@ -233,6 +258,11 @@ describe('タイムライン', () => {
     expect(ticks(298, 880)).toEqual([60, 120, 180, 240]);
     expect(ticks(3600, 880)).toHaveLength(11);
     expect(ticks(298, 326)).toEqual([120, 240]);
+  });
+  it('区間の色は、並べ替えても変わらない', () => {
+    const [x, y] = [{ loopId: '01X' }, { loopId: '02Y' }];
+    expect(sectionColors([y!, x!])).toEqual(sectionColors([x!, y!]));
+    expect(sectionColors([x!, y!]).get('02Y')).toBe('var(--tt-section-2)');
   });
   it('重なる区間は2段目、それでも重なれば番号だけ', () => {
     const loop = (startSec: number) => ({ startSec, name: 'ギターソロ' });

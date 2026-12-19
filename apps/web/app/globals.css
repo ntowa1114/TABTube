@@ -39,6 +39,13 @@
   --tt-other-bg: #f6f8fa;
   --tt-other-fg: #59636e;
 
+  /* 保存した区間の色分け。選択の青（accent）と紛れない色にする */
+  --tt-section-1: #b45309;
+  --tt-section-2: #8250df;
+  --tt-section-3: #0f766e;
+  --tt-section-4: #bf3989;
+  --tt-section-5: #4d7c0f;
+
   --tt-shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.14);
   --tt-success: #1c8138; /* 成功のアイコン */
   color-scheme: light;
@@ -69,6 +76,11 @@
   --tt-keys-fg: #8ce1c6;
   --tt-other-bg: #161b22;
   --tt-other-fg: #a3aebc;
+  --tt-section-1: #f0a35e;
+  --tt-section-2: #be9bff;
+  --tt-section-3: #4fd1c5;
+  --tt-section-4: #f58ac6;
+  --tt-section-5: #a8d65c;
   --tt-shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
   --tt-success: #3fb950;
   color-scheme: dark;

@@ -19,6 +19,14 @@ export function ticks(duration: number, width: number): number[] {
   return result;
 }
 
+const SECTION_COLORS = 5;
+
+/** 区間ごとの色（globals.css の --tt-section-*）。並べ替えても変わらないよう、作った順に割り当てる */
+export function sectionColors(loops: readonly { loopId: string }[]): Map<string, string> {
+  const ids = loops.map((l) => l.loopId).sort();
+  return new Map(ids.map((id, i) => [id, `var(--tt-section-${(i % SECTION_COLORS) + 1})`]));
+}
+
 export interface LabelBox {
   left: number;
   width: number;
