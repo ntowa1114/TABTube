@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { copy } from '@/lib/copy';
+import { cx } from '@/lib/cx';
 import { playerUi, usePlayerUi } from '@/lib/player/ui';
 import { Sidebar, TabBar } from './Navigation';
 
@@ -28,9 +29,9 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
     focusFirst.current = false;
   }, [open]);
 
-  if (!open) {
-    return (
-      <div className="hidden lg:block">
+  return (
+    <>
+      <div hidden={open} className="max-lg:hidden">
         <button
           type="button"
           onFocus={(e) => {
@@ -59,21 +60,24 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
           <span className="h-14 w-1 rounded-r-pill bg-muted" />
         </button>
       </div>
-    );
-  }
-  return (
-    <div
-      ref={ref}
-      className="contents"
-      onPointerEnter={cancel}
-      onPointerOver={cancel}
-      onPointerLeave={(e) => e.pointerType === 'mouse' && later(hide, 400)}
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hide();
-      }}
-    >
-      <Sidebar pathname={pathname} compact />
-    </div>
+      {/* 幅を広げて全体を右へ押し出す。中身は右端にそろえ、左から出てくるように見せる */}
+      <div
+        ref={ref}
+        onPointerEnter={cancel}
+        onPointerOver={cancel}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && later(hide, 400)}
+        onBlur={(e) => {
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hide();
+        }}
+        className={cx(
+          'hidden shrink-0 justify-end overflow-x-clip duration-200 ease-standard lg:flex',
+          // 開くときはすぐ見えるようにし、閉じるときは動き終わってから消す
+          open ? 'w-60 transition-[width]' : 'invisible w-0 transition-[width,visibility]',
+        )}
+      >
+        <Sidebar pathname={pathname} compact />
+      </div>
+    </>
   );
 }
 
@@ -87,26 +91,29 @@ export function PlayerTabBar({ pathname }: { pathname: string }) {
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  if (open) return <TabBar pathname={pathname} />;
   const onPointerMove = (e: PointerEvent) => {
     if (startY.current !== null && startY.current - e.clientY > 10) show();
   };
   return (
-    <button
-      type="button"
-      aria-label={copy.player.showNav}
-      onClick={show}
-      onPointerDown={(e) => {
-        startY.current = e.clientY;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={onPointerMove}
-      onPointerUp={() => {
-        startY.current = null;
-      }}
-      className="fixed bottom-0 left-1/2 z-20 flex h-[calc(1.5rem+env(safe-area-inset-bottom))] w-24 -translate-x-1/2 touch-none justify-center pt-2 lg:hidden phone-landscape:left-[77.5%]"
-    >
-      <span className="h-1 w-10 rounded-pill bg-muted" />
-    </button>
+    <>
+      <TabBar pathname={pathname} away={!open} />
+      <button
+        type="button"
+        hidden={open}
+        aria-label={copy.player.showNav}
+        onClick={show}
+        onPointerDown={(e) => {
+          startY.current = e.clientY;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => {
+          startY.current = null;
+        }}
+        className="fixed bottom-0 left-1/2 z-20 flex h-[calc(1.5rem+env(safe-area-inset-bottom))] w-24 -translate-x-1/2 touch-none justify-center pt-2 lg:hidden phone-landscape:left-[77.5%]"
+      >
+        <span className="h-1 w-10 rounded-pill bg-muted" />
+      </button>
+    </>
   );
 }

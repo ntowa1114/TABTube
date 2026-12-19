@@ -48,6 +48,13 @@ class FakePlayer {
     this.rate = 1;
     this.state = 5;
   }
+  loadVideoById({ videoId, startSeconds = 0 }: { videoId: string; startSeconds?: number }) {
+    this.calls.push(`load ${videoId} ${startSeconds}`);
+    this.videoId = videoId;
+    this.rate = 1;
+    this.time = startSeconds;
+    this.state = 3;
+  }
   getCurrentTime = () => this.time;
   getDuration = () => 298.4;
   getPlaybackRate = () => this.rate;
@@ -198,6 +205,51 @@ describe('PlayerController', () => {
     const { yt, state } = await start({ start: 83 });
     expect(yt.calls).toEqual([`cue ${V1} 83`]);
     expect(state().playing).toBe(false);
+  });
+
+  it('曲が終わったら知らせ、連続再生で開いた曲だけを頭から再生する', async () => {
+    const { c, yt, state } = await start();
+    const ended = vi.fn(() => {
+      c.playNext(V2);
+      c.open(V2, { duration: 200 });
+    });
+    // 前に V2 で残したループと位置は使わない
+    c.restoreLoop(V2, 10, 20);
+    c.onEnded = ended;
+    c.play();
+    yt.calls = [];
+    yt.to(0);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(yt.calls).toEqual([`load ${V2} 0`]);
+    expect(state()).toMatchObject({ youtubeId: V2, a: 10, b: 20, loop: false });
+    yt.to(1);
+    expect(state().playing).toBe(true);
+
+    // 手で移った曲は、頭出しだけ
+    c.open(V1);
+    expect(yt.calls.at(-1)).toMatch(/^cue /);
+    expect(state().playing).toBe(false);
+  });
+
+  it('連続再生の読み込み中に隠したら、見えないまま再生しない', async () => {
+    const { c, yt, state } = await start();
+    c.play();
+    c.playNext(V2);
+    c.open(V2);
+    c.setActive(false);
+    yt.to(1);
+    expect(yt.calls.at(-1)).toBe('pause');
+    expect(state().playing).toBe(false);
+  });
+
+  it('最後まで聴いた曲に戻ったら、頭から始める', async () => {
+    const { c, yt, tick, state } = await start();
+    c.play();
+    yt.time = 298;
+    await tick();
+    c.open(V2);
+    c.open(V1, { duration: 298 });
+    expect(state().currentTime).toBe(0);
   });
 
   it('再生できない動画と、読み込めないときを区別する', async () => {
