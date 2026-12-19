@@ -66,11 +66,24 @@ pnpm --filter @tabtube/infra cdk deploy -c stage=dev 'tabtube-dev-*'
 
 ## 自動デプロイ（GitHub Actions）
 
-`main` にマージすると `.github/workflows/deploy.yml` が dev にデプロイします（lint・型チェック・テスト → Web の書き出し → `cdk deploy 'tabtube-dev-*'` → 動作確認）。
+`main` にマージすると `.github/workflows/deploy.yml` が動きます。中身は環境ごとに同じ `deploy-stage.yml` です。
+
+1. dev にデプロイ（lint・型チェック・テスト → Web と管理画面の書き出し → `cdk deploy` → ブラウザでの動作確認）
+2. 通ったら、承認を待って prod に同じ手順でデプロイ（リポジトリの変数 `PROD_ENABLED` が `true` のときだけ）
 
 - AWS へは OIDC で `tabtube-github-deploy` ロールを引き受ける（アクセスキーは保存しない）。ロールの ARN はリポジトリの変数 `AWS_DEPLOY_ROLE_ARN`
-- 通知先のメールアドレスはリポジトリのシークレット `TABTUBE_ALERT_EMAIL`
-- GitHub Environments の `dev` を使う。`tabtube-account` は自動デプロイしない（変更したら手元から）
+- GitHub Environments の `dev` と `prod` を使う。`prod` には Required reviewers（承認する人）と、`main` だけを許すブランチの制限を付ける
+- シークレット：`TABTUBE_ALERT_EMAIL`（通知先）、`TABTUBE_ADMIN_PATH`（管理画面のパス。環境ごとに別の値）
+- `tabtube-account` は自動デプロイしない（変更したら手元から）
+
+## prod を最初に作るとき（1回だけ）
+
+1. SSM に `/tabtube/prod/*` の3つを登録し、Google の OAuth クライアントに prod の URI を足す（上の「事前に SSM に入れておく値」）
+2. `cdk deploy -c stage=prod 'tabtube-prod-*'`（Web はまだ配置しなくてよい）
+3. できた CloudFront の URL を `cdk.json` の `webOrigins:prod` に足して PR を出す
+4. GitHub の Environment `prod` を作り（承認者・ブランチの制限・`TABTUBE_ADMIN_PATH`）、`PROD_ENABLED` を `true` にしてからマージする
+5. 動画のデータを入れる（`scripts/migrate/README.md`）
+6. prod で一度ログインし、自分のユーザーを Cognito の `admin` グループに入れる
 
 ## 確認
 

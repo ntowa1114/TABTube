@@ -1,4 +1,4 @@
-import { App, Tags } from 'aws-cdk-lib';
+import { Annotations, App, Tags } from 'aws-cdk-lib';
 import { AccountStack } from './account-stack';
 import { ApiStack } from './api-stack';
 import { AuthStack } from './auth-stack';
@@ -62,9 +62,17 @@ export function buildApp(options: BuildAppOptions = {}): App {
 
   // Web の配信元（CloudFront）は WebStack で作るので、その URL は後から context で足す
   const webOrigins = [
-    'http://localhost:3000',
+    // 手元の Web からログインできるのは dev だけ
+    ...(stage === 'dev' ? ['http://localhost:3000'] : []),
     ...((app.node.tryGetContext(`webOrigins:${stage}`) as string[] | undefined) ?? []),
   ];
+  if (webOrigins.length === 0) {
+    // 最初の1回は URL がまだ決まっていない。ログインできないだけの仮の値で作る
+    webOrigins.push('https://pending.invalid');
+    Annotations.of(app).addWarning(
+      `cdk.json の context に webOrigins:${stage} がないので、まだログインできません`,
+    );
+  }
   const auth = new AuthStack(app, `tabtube-${stage}-auth`, {
     env,
     stage,
