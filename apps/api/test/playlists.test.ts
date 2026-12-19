@@ -12,6 +12,7 @@ describe('ログインしていないとき（DB 不要）', () => {
   it.each([
     ['post', '/playlists'],
     ['get', '/me/playlists'],
+    ['get', '/me/uploads'],
     ['patch', `/playlists/${FAKE_ID}`],
     ['delete', `/playlists/${FAKE_ID}`],
     ['post', `/playlists/${FAKE_ID}/items`],
@@ -51,6 +52,18 @@ describe.skipIf(!testDb)('プレイリスト（DynamoDB）', () => {
     }
   });
 
+  it('自分が登録した動画を新しい順に返す', async () => {
+    const { items } = (await (await alice.get('/me/uploads')).json()) as {
+      items: { youtubeId: string; artist: { name: string }; isMine: boolean }[];
+    };
+    expect(items.map((v) => v.youtubeId)).toEqual([v3, v2, v1]);
+    expect(items[0]).toMatchObject({
+      artist: { name: 'プレイリスト用アーティスト' },
+      isMine: true,
+    });
+    expect(await (await bob.get('/me/uploads')).json()).toEqual({ items: [] });
+  });
+
   const create = async (name = '練習用', visibility = 'private') =>
     (await (await alice.post('/playlists', { name, visibility })).json()) as Pl;
 
@@ -65,6 +78,11 @@ describe.skipIf(!testDb)('プレイリスト（DynamoDB）', () => {
       await alice.post(`/playlists/${pl.id}/items`, { youtubeId: v2, instrument: 'bass' })
     ).json()) as { itemId: string; pos: string };
     expect(a.pos < b.pos).toBe(true);
+
+    expect(await (await alice.get(`/me/playlists/with/${v2}`)).json()).toEqual({
+      items: [{ playlistId: pl.id, itemId: b.itemId }],
+    });
+    expect(await (await bob.get(`/me/playlists/with/${v2}`)).json()).toEqual({ items: [] });
 
     // D-09：同じ動画は 409
     const dup = await alice.post(`/playlists/${pl.id}/items`, {

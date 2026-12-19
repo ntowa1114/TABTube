@@ -1,4 +1,9 @@
-import { QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  GetCommand,
+  QueryCommand,
+  TransactWriteCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import { REPORT_REASONS, type ReportReason } from '@tabtube/shared';
 import type { AuthUser } from '../auth';
 import { failedConditionIndexes, isConditionalCheckFailed } from '../db/errors';
@@ -49,6 +54,14 @@ function reasonsOf(s: SummaryItem): Partial<Record<ReportReason, number>> {
     if (n) result[r] = n;
   }
   return result;
+}
+
+/** この人がこの動画を通報済みか */
+export async function hasReported(deps: Deps, user: AuthUser, youtubeId: string) {
+  const res = await deps.db.doc.send(
+    new GetCommand({ TableName: deps.db.table, Key: keys.report(youtubeId, user.sub) }),
+  );
+  return res.Item !== undefined;
 }
 
 /** 通報（1人1動画1回）。閉じた通報に新しい通報が来たら、また未処理に戻す */

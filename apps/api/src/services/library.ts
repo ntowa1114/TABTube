@@ -1,6 +1,7 @@
 import {
   GetCommand,
   BatchGetCommand,
+  QueryCommand,
   TransactWriteCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
@@ -113,6 +114,46 @@ export async function getVideo(deps: Deps, youtubeId: string, user?: AuthUser | 
   const video = await getVideoItem(deps, youtubeId);
   if (!video) throw new HttpError('not_found', '動画が見つかりません');
   return toDto(video, await getArtistItem(deps, video.artistId), user);
+}
+
+/** 本人が登録した動画（新しい順）。非表示にされたものも含む */
+export async function listUploads(deps: Deps, user: AuthUser) {
+  const videos: VideoItem[] = [];
+  let startKey: Record<string, unknown> | undefined;
+  do {
+    const res = await deps.db.doc.send(
+      new QueryCommand({
+        TableName: deps.db.table,
+        IndexName: 'GSI1',
+        KeyConditionExpression: 'GSI1PK = :pk',
+        ExpressionAttributeValues: { ':pk': keys.creatorGsi(user.sub, '').GSI1PK },
+        ScanIndexForward: false,
+        ExclusiveStartKey: startKey,
+      }),
+    );
+    videos.push(...((res.Items ?? []) as VideoItem[]));
+    startKey = res.LastEvaluatedKey;
+  } while (startKey);
+  const artists = await getArtistItems(deps, [...new Set(videos.map((v) => v.artistId))]);
+  return videos.map((v) => toDto(v, artists.get(v.artistId), user));
+}
+
+/** まとめて読む。同じ ID は1回だけ渡すこと */
+export async function getArtistItems(deps: Deps, artistIds: string[]) {
+  const artists = new Map<string, ArtistItem>();
+  for (let i = 0; i < artistIds.length; i += 100) {
+    const res = await deps.db.doc.send(
+      new BatchGetCommand({
+        RequestItems: {
+          [deps.db.table]: { Keys: artistIds.slice(i, i + 100).map((id) => keys.artist(id)) },
+        },
+      }),
+    );
+    for (const a of (res.Responses?.[deps.db.table] ?? []) as ArtistItem[]) {
+      artists.set(a.artistId, a);
+    }
+  }
+  return artists;
 }
 
 async function fetchYouTube(deps: Deps, youtubeId: string) {
