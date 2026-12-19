@@ -15,6 +15,10 @@ export interface BuildAppOptions {
   alertEmail?: string;
   /** テスト用：Web の書き出し先（存在しないパスを渡すと配置しない） */
   webOutDir?: string;
+  /** 管理画面のパス。キーがあれば環境変数 TABTUBE_ADMIN_PATH より優先する */
+  adminPath?: string;
+  /** テスト用：管理画面の書き出し先 */
+  adminOutDir?: string;
 }
 
 /**
@@ -95,6 +99,9 @@ export function buildApp(options: BuildAppOptions = {}): App {
     catalogBucket: data.catalogBucket,
     authDomain: `tabtube-${stage}.auth.${REGION}.amazoncognito.com`,
     webOutDir: options.webOutDir,
+    adminPath:
+      'adminPath' in options ? options.adminPath : process.env.TABTUBE_ADMIN_PATH || undefined,
+    adminOutDir: options.adminOutDir,
     description: `TABTube ${stage}: CloudFront and static site`,
   });
 

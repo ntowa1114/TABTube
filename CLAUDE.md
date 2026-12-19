@@ -28,6 +28,7 @@ pnpm format:check  # Prettier
 pnpm typecheck     # 各パッケージの tsc --noEmit
 pnpm test          # 各パッケージの Vitest
 pnpm --filter @tabtube/web dev   # 新しい Web（localhost:3000）。/api と /catalog は dev 環境へ転送
+pnpm --filter @tabtube/admin dev # 管理画面。ログインは Web と共用なので、Web でログインしたあと止めて、同じポートで起動する
 ```
 `client/` は npm のままでワークスペースに含めない。TypeScript は typescript-eslint の対応範囲に合わせて 6.0 系に固定している。
 

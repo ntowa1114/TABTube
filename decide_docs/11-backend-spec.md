@@ -63,6 +63,7 @@ TABTube/
 - **存在しないパス**：S3 の 403/404 を `/404/index.html`（ステータス404）で返す
 - **セキュリティヘッダー（レスポンスヘッダーポリシー）**：`Content-Security-Policy`（`frame-src https://www.youtube.com https://www.youtube-nocookie.com`、`img-src 'self' https://i.ytimg.com https://*.googleusercontent.com data:`、`connect-src 'self' https://{cognito-domain}`、`script-src 'self' https://www.youtube.com https://s.ytimg.com`）、HSTS、`X-Content-Type-Options`、`Referrer-Policy: strict-origin-when-cross-origin`
 - **キャッシュ**：HTML は短く（60秒）、`/_next/static/*` は1年（immutable）、`/catalog/catalog.*.json` は1年、`/catalog/manifest.json` は60秒、`/api/*` はキャッシュしない
+- **管理画面**：`apps/admin` を Web と同じバケットの `/{TABTUBE_ADMIN_PATH}/` に置く。パスは GitHub のシークレットで渡し、リポジトリには書かない。なければ配置しない
 - **WAF**：IPごとのレート制限（例：5分で1,000回、`/api/v1/youtube/*` は5分で50回）。管理画面パスのIP制限は任意（[90](90-open-decisions.md)）
 
 ## 3. DynamoDB（シングルテーブル）
@@ -178,6 +179,7 @@ interface Catalog {
 | `PATCH /admin/videos/{youtubeId}` | 管理者 | 状態（`active`/`hidden`）と内容の変更 |
 | `DELETE /admin/videos/{youtubeId}` | 管理者 | 削除（関連する `STATS`・通報も） |
 | `GET /admin/videos?q=&status=` | 管理者 | 一覧（Scan＋絞り込み。件数が小さい前提） |
+| `GET /admin/artists` | 管理者 | 全員の名前・読み・別名・動画の件数（Scan） |
 | `PATCH /admin/artists/{artistId}` / `POST /admin/artists/merge` | 管理者 | 編集、統合（動画の artistId を付け替え、索引を移す） |
 
 `packages/shared` の zod スキーマで共通化する入力の制約：曲名・アーティスト名1〜100文字、楽器1〜5個（重複なし）、プレイリスト名1〜50文字、区間名0〜30文字、メモ0〜200文字、`startSec < endSec`（差0.1以上）、youtubeId は `/^[A-Za-z0-9_-]{11}$/`。

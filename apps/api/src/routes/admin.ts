@@ -38,6 +38,7 @@ export const adminRoutes = new Hono<AppEnv>()
     await admin.deleteVideo(c.var.deps, c.req.valid('param').youtubeId);
     return c.body(null, 204);
   })
+  .get('/artists', async (c) => c.json({ items: await admin.listArtists(c.var.deps) }))
   .patch('/artists/:artistId', artistIdParam, body(updateArtistSchema), async (c) => {
     const { artistId } = c.req.valid('param');
     return c.json(await admin.updateArtist(c.var.deps, artistId, c.req.valid('json')));

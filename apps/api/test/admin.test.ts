@@ -10,6 +10,7 @@ describe('権限（DB 不要）', () => {
   const { as } = createTestApp(null);
   it.each([
     ['get', '/admin/reports'],
+    ['get', '/admin/artists'],
     ['get', '/admin/videos'],
     ['patch', `/admin/videos/${videoId(1)}`],
     ['delete', `/admin/videos/${videoId(1)}`],
@@ -152,6 +153,17 @@ describe.skipIf(!testDb)('通報と管理（DynamoDB）', () => {
     });
     expect(await edited.json()).toMatchObject({ kana: 'とうごうもと', aliases: ['Merge From'] });
     expect((await get('ARTISTNAME#mergefrom', 'META'))?.artistId).toBe(from);
+
+    const artists = (await (await admin.get('/admin/artists')).json()) as {
+      items: { id: string }[];
+    };
+    expect(artists.items.find((a) => a.id === from)).toEqual({
+      id: from,
+      name: '統合元',
+      kana: 'とうごうもと',
+      aliases: ['Merge From'],
+      videoCount: 1,
+    });
 
     // 統合先の名前を別名にはできない
     expect((await admin.patch(`/admin/artists/${from}`, { aliases: ['統合先'] })).status).toBe(409);
