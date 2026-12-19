@@ -1,7 +1,8 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
+import { DocumentTitle } from '@/components/DocumentTitle';
 import { InstrumentFilter } from '@/components/InstrumentFilter';
 import { LoadError } from '@/components/LoadError';
 import { PagedVideos } from '@/components/PagedVideos';
@@ -26,15 +27,11 @@ export function Artist() {
   const videoActions = useVideoActions();
   const desktop = useIsDesktop();
 
-  const artist = library?.artistById.get(id);
   const videos = useMemo(
     () => library && searchVideos(library, { artistId: id, filter, sort }),
     [library, id, filter, sort],
   );
-
-  useEffect(() => {
-    if (artist) document.title = `${artist.name} | ${copy.appName}`;
-  }, [artist]);
+  const artist = library?.artistById.get(id);
 
   if (error && !library) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (library && (!artist || artist.videoCount === 0)) {
@@ -52,6 +49,7 @@ export function Artist() {
 
   return (
     <div className="flex flex-col gap-6">
+      {artist && <DocumentTitle name={artist.name} />}
       {artist ? (
         <PageHeading
           title={artist.name}

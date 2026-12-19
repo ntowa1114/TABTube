@@ -64,6 +64,8 @@ interface PopoverProps extends Omit<ComponentProps<'div'>, 'popover'> {
   align?: 'start' | 'center' | 'end';
   /** 押した要素へ向けた矢印 */
   arrow?: boolean;
+  /** 押した要素の近くではなく、画面の下端に出す。位置は className で決める */
+  sheet?: boolean;
 }
 
 /**
@@ -76,6 +78,7 @@ export function Popover({
   side = 'top',
   align = 'center',
   arrow = false,
+  sheet = false,
   className,
   children,
   ...rest
@@ -89,6 +92,7 @@ export function Popover({
     const anchor = anchorRef.current;
     if (!el || !anchor) return;
     el.showPopover();
+    if (sheet) return;
     const place = () => {
       const a = anchor.getBoundingClientRect();
       const pos = placePopover(
@@ -113,7 +117,7 @@ export function Popover({
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, { capture: true });
     };
-  }, [anchorRef, side, align, arrow]);
+  }, [anchorRef, side, align, arrow, sheet]);
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -143,12 +147,13 @@ export function Popover({
       ref={ref}
       popover="manual"
       className={cx(
-        'tt-popover group/popover fixed inset-auto m-0 overflow-visible rounded-control border border-border bg-bg text-fg shadow-overlay',
+        'tt-popover group/popover fixed m-0 overflow-visible rounded-control border border-border bg-bg text-fg shadow-overlay',
+        sheet ? 'top-auto right-0 bottom-0 left-0 w-auto' : 'inset-auto',
         className,
       )}
     >
       {children}
-      {arrow && (
+      {arrow && !sheet && (
         <span
           ref={arrowRef}
           aria-hidden

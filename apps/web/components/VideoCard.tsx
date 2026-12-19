@@ -7,6 +7,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { artistHref, watchHref } from '@/lib/links';
+import { rememberLaunch } from '@/lib/player/launch';
 import { InstrumentBadge } from './InstrumentBadge';
 import { Thumbnail } from './Thumbnail';
 import { IconButton } from './ui/IconButton';
@@ -37,6 +38,7 @@ export function VideoCard({
   actions,
 }: VideoCardProps) {
   const { youtubeId, songTitle, artist, instruments, favoriteCount, durationSec } = video;
+  const cardRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const instrument =
@@ -49,6 +51,7 @@ export function VideoCard({
 
   return (
     <article
+      ref={cardRef}
       className={cx(
         'relative min-w-0 rounded-control border border-border bg-bg hover:bg-surface',
         grid ? 'flex flex-col' : 'flex items-center gap-3 p-3',
@@ -56,6 +59,7 @@ export function VideoCard({
       )}
     >
       <div
+        data-thumb
         className={cx(
           'relative shrink-0 overflow-hidden',
           grid
@@ -84,6 +88,9 @@ export function VideoCard({
             {/* after でカード全体を押せるようにする。ほかのリンクやボタンは z-10 で上に出す */}
             <Link
               href={watchHref(youtubeId, instrument)}
+              onClick={() =>
+                rememberLaunch(youtubeId, cardRef.current?.querySelector('[data-thumb]') ?? null)
+              }
               className="after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
             >
               {songTitle}

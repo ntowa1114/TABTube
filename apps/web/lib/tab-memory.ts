@@ -21,6 +21,10 @@ export function leaveFor(tab: TabId): string | null {
   return place.url;
 }
 
+export function forgetPlace(tab: TabId): void {
+  places.delete(tab);
+}
+
 export function takeRestoreScroll(): number | null {
   const value = restoring;
   restoring = null;

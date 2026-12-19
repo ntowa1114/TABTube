@@ -61,7 +61,7 @@ export function Menu({ label, items, anchorRef, onClose, align = 'end' }: MenuPr
         role="menu"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="flex min-w-45 flex-col"
+        className="flex max-h-[min(50dvh,360px)] max-w-[min(340px,calc(100vw-2rem))] min-w-45 flex-col overflow-y-auto"
       >
         {items.map(({ id, label: text, icon: Icon, danger, checked, onSelect }) => (
           <button
@@ -77,7 +77,7 @@ export function Menu({ label, items, anchorRef, onClose, align = 'end' }: MenuPr
               onSelect();
             }}
             className={cx(
-              'flex h-9 items-center gap-2 rounded-control px-3 text-left text-body hover:bg-surface focus-visible:-outline-offset-2 pointer-coarse:h-11',
+              'flex h-9 shrink-0 items-center gap-2 rounded-control px-3 text-left text-body hover:bg-surface focus-visible:-outline-offset-2 pointer-coarse:h-11',
               danger && 'text-danger',
               checked && 'font-semibold',
             )}
@@ -86,7 +86,7 @@ export function Menu({ label, items, anchorRef, onClose, align = 'end' }: MenuPr
               <Check size={14} aria-hidden className={checked ? undefined : 'invisible'} />
             )}
             {Icon && <Icon size={16} aria-hidden className={danger ? undefined : 'text-muted'} />}
-            {text}
+            <span className="truncate">{text}</span>
           </button>
         ))}
       </div>

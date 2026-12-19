@@ -21,7 +21,13 @@ interface ContinueCardProps {
 export function ContinueCard(props: ContinueCardProps) {
   const { youtubeId, songTitle, artistName, instrument, positionSec, durationSec, loopCount } =
     props;
-  const href = watchHref(youtubeId, instrument);
+  const href = watchHref(
+    youtubeId,
+    instrument,
+    undefined,
+    // ほぼ最後まで見ていたら、最初から
+    durationSec !== undefined && positionSec > durationSec - 5 ? 0 : positionSec,
+  );
   const position = [positionSec, durationSec]
     .filter((sec) => sec !== undefined)
     .map((sec) => formatTime(sec, false))

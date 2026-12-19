@@ -8,12 +8,15 @@ import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { routeOf, TABS, type TabId } from '@/lib/nav';
 import { leaveFor } from '@/lib/tab-memory';
+import { usePlayerUi } from '@/lib/player/ui';
 import { LegalLinks } from './LegalLinks';
+import { PracticingBar } from './PracticingBar';
 
 function useTabs(pathname: string) {
   const { status } = useAuth();
   const router = useRouter();
   const active = routeOf(pathname)?.tab;
+  const playing = usePlayerUi((s) => s.practicing?.href);
   // 別のタブへ移るときは、そのタブで最後に見ていた場所に戻る。今のタブを押したら、最初の画面を開く
   const open = (id: TabId) => (e: MouseEvent) => {
     if (id === active || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -25,16 +28,24 @@ function useTabs(pathname: string) {
   return TABS.map((tab) => ({
     ...tab,
     ...(status === 'guest' ? tab.guest : undefined),
+    // 動画を開いたままなら、その動画に戻る
+    ...(tab.id === 'player' && playing && { href: playing }),
     current: tab.id === active,
     onClick: open(tab.id),
   }));
 }
 
 /** PC（1024px 以上）の左側のナビゲーション */
-export function Sidebar({ pathname }: { pathname: string }) {
+export function Sidebar({ pathname, compact }: { pathname: string; compact?: boolean }) {
   const tabs = useTabs(pathname);
   return (
-    <div className="sticky top-15 hidden h-[calc(100dvh-60px)] w-60 shrink-0 flex-col border-r border-border px-4 py-4 lg:flex">
+    <div
+      className={cx(
+        'sticky hidden w-60 shrink-0 flex-col self-start border-r border-border bg-bg px-4 py-4 lg:flex',
+        // プレイヤーのヘッダーは 48px
+        compact ? 'top-12 h-[calc(100dvh-48px)]' : 'top-15 h-[calc(100dvh-60px)]',
+      )}
+    >
       <nav aria-label={copy.nav.label} className="flex flex-col gap-1">
         {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
           <Link
@@ -53,7 +64,10 @@ export function Sidebar({ pathname }: { pathname: string }) {
           </Link>
         ))}
       </nav>
-      <LegalLinks className="mt-auto flex-col border-t border-border px-3 pt-3" />
+      <div className="mt-auto flex flex-col gap-3">
+        <PracticingBar className="rounded-control border" />
+        <LegalLinks className="flex-col border-t border-border px-3 pt-3" />
+      </div>
     </div>
   );
 }
@@ -62,25 +76,25 @@ export function Sidebar({ pathname }: { pathname: string }) {
 export function TabBar({ pathname }: { pathname: string }) {
   const tabs = useTabs(pathname);
   return (
-    <nav
-      aria-label={copy.nav.label}
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden"
-    >
-      {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
-        <Link
-          key={id}
-          href={href}
-          onClick={onClick}
-          aria-current={current ? 'page' : undefined}
-          className={cx(
-            'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] -outline-offset-2',
-            current ? 'bg-surface font-bold text-fg' : 'text-muted',
-          )}
-        >
-          <Icon size={20} aria-hidden />
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <div className="fixed inset-x-0 bottom-0 z-20 bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <PracticingBar className="border-t" />
+      <nav aria-label={copy.nav.label} className="flex border-t border-border">
+        {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
+          <Link
+            key={id}
+            href={href}
+            onClick={onClick}
+            aria-current={current ? 'page' : undefined}
+            className={cx(
+              'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] -outline-offset-2',
+              current ? 'bg-surface font-bold text-fg' : 'text-muted',
+            )}
+          >
+            <Icon size={20} aria-hidden />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
