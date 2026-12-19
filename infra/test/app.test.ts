@@ -257,6 +257,21 @@ describe('ApiStack', () => {
 describe('WebStack', () => {
   const t = template('tabtube-dev-web');
 
+  it('リリースするまでは、検索結果に出さない', () => {
+    const noindex = {
+      ResponseHeadersPolicyConfig: Match.objectLike({
+        CustomHeadersConfig: {
+          Items: [{ Header: 'X-Robots-Tag', Value: 'noindex', Override: true }],
+        },
+      }),
+    };
+    const policy = 'AWS::CloudFront::ResponseHeadersPolicy';
+    const prod = (context = {}) => template('tabtube-prod-web', { stage: 'prod', ...context });
+    t.hasResourceProperties(policy, noindex);
+    prod().hasResourceProperties(policy, noindex);
+    prod({ 'searchable:prod': true }).resourcePropertiesCountIs(policy, noindex, 0);
+  });
+
   it('/api/* と /catalog/* の振り分け、URL の書き換え', () => {
     t.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({

@@ -37,6 +37,8 @@ test('robots.txt があり、ないページは 404、ログインが必要な A
   page,
   request,
 }) => {
+  // リリースするまでは検索結果に出さない。リリースするときに、この行を消す
+  expect((await request.get('/')).headers()['x-robots-tag']).toBe('noindex');
   expect(await (await request.get('/robots.txt')).text()).toContain('GPTBot');
   expect((await page.goto('/nai-page/'))?.status()).toBe(404);
   await expect(page.getByText('ページが見つかりません')).toBeVisible();

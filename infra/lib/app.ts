@@ -106,6 +106,8 @@ export function buildApp(options: BuildAppOptions = {}): App {
     httpApi: api.httpApi,
     catalogBucket: data.catalogBucket,
     authDomain: `tabtube-${stage}.auth.${REGION}.amazoncognito.com`,
+    // リリースするときに、cdk.json の context へ "searchable:prod": true を足す
+    searchable: app.node.tryGetContext(`searchable:${stage}`) === true,
     webOutDir: options.webOutDir,
     adminPath:
       'adminPath' in options ? options.adminPath : process.env.TABTUBE_ADMIN_PATH || undefined,

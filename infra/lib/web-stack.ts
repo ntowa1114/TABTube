@@ -27,6 +27,8 @@ export interface WebStackProps extends StackProps {
   catalogBucket: s3.IBucket;
   /** マネージドログインのドメイン（CSP の connect-src に入れる） */
   authDomain: string;
+  /** 検索エンジンに載せるか。リリースするまでは載せない */
+  searchable?: boolean;
   /** apps/web の書き出し先。存在しなければ Web のファイルは配置しない（synth のテスト用） */
   webOutDir?: string;
   /** 管理画面を置くパス（前後の / なし）。公開リポジトリには書かない。なければ配置しない */
@@ -107,6 +109,9 @@ function handler(event) {
           override: true,
         },
       },
+      customHeadersBehavior: props.searchable
+        ? undefined
+        : { customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex', override: true }] },
     });
 
     // オブジェクトの Cache-Control（アップロード時に設定）に従う。なければ60秒
