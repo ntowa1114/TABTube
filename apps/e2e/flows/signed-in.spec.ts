@@ -44,6 +44,27 @@ test('YouTubeのURLから動画を登録する', async ({ page, api }) => {
   });
 });
 
+test('上のバーから検索し、アカウントのメニューで移る', async ({ page, isMobile }) => {
+  await page.goto('/home/');
+  const header = page.getByRole('banner');
+  await header.getByRole('button', { name: 'アカウントのメニュー' }).click();
+  await page.getByRole('menuitem', { name: '設定' }).click();
+  await expect(page).toHaveURL(/\/me\/settings\//);
+  await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
+
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const before = await theme();
+  await header.getByRole('button', { name: 'ライトとダークを切り替え' }).click();
+  expect(await theme()).not.toBe(before);
+
+  // スマホでは、下のメニューの「検索」を使う
+  if (isMobile) return;
+  await header.getByRole('searchbox').fill('ともに');
+  await header.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(/\/search\/\?q=/);
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
 test('お気に入りに追加する', async ({ page, api }) => {
   await addFavorite(page);
   await expect.poll(() => api.sent.map((s) => s.key)).toContain(`PUT /me/favorites/${VIDEO}`);

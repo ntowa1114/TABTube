@@ -20,7 +20,15 @@ export const copy = {
     privacy: 'プライバシーポリシー',
     notFound: 'ページが見つかりません',
   },
-  header: { search: '曲・アーティストを探す' },
+  header: {
+    search: '曲・アーティストを探す',
+    links: '曲を探す入口',
+    find: '曲を探す',
+    guitar: 'ギター',
+    bass: 'ベース',
+    theme: 'ライトとダークを切り替え',
+    account: 'アカウントのメニュー',
+  },
   legal: {
     terms: '利用規約',
     privacy: 'プライバシーポリシー',
