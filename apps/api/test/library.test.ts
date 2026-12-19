@@ -88,6 +88,7 @@ describe.skipIf(!testDb)('動画とアーティスト（DynamoDB）', () => {
     [{ embeddable: false }, 'この動画は埋め込みが許可されていないため登録できません'],
     [{ privacyStatus: 'private' }, 'この動画は非公開のため登録できません'],
     [{ liveBroadcastContent: 'live' }, 'ライブ配信中の動画は登録できません'],
+    [{ madeForKids: true }, '子ども向けに設定されている動画は登録できません'],
   ])('登録できない動画は 422（%o）', async (overrides, message) => {
     const res = await register(newVideo(overrides));
     expect(res.status).toBe(422);
