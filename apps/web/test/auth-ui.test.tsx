@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider, usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
+import { usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
+import { Providers } from '@/components/Providers';
 import { AppShell } from '@/components/shell/AppShell';
 import { authorizedFetch } from '@/lib/api/client';
 import { takePendingAction, takeReturnTo } from '@/lib/auth/pending-action';
@@ -34,11 +35,11 @@ function FavoriteButton() {
 
 const renderApp = async () => {
   render(
-    <AuthProvider>
+    <Providers>
       <AppShell>
         <FavoriteButton />
       </AppShell>
-    </AuthProvider>,
+    </Providers>,
   );
   await act(async () => {});
 };

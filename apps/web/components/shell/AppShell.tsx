@@ -14,6 +14,7 @@ import { Sidebar, TabBar } from './Navigation';
 import { Notices } from './Notices';
 import { PlayerHeader } from './PlayerHeader';
 import { PlayerSidebar, PlayerTabBar } from './PlayerNav';
+import { SessionEffects } from './SessionEffects';
 import { TabMemory } from './TabMemory';
 
 /**
@@ -40,6 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TabMemory />
       {/* ログインの戻り先では出さない。元の画面に戻ってから、続きを開く */}
       {!path.startsWith('/auth') && <VideoDialogs />}
+      {!path.startsWith('/auth') && <SessionEffects />}
       {watch ? <PlayerHeader /> : <AppHeader pathname={pathname} />}
       <div className="flex">
         {watch ? <PlayerSidebar pathname={pathname} /> : normal && <Sidebar pathname={pathname} />}

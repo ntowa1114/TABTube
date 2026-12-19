@@ -121,7 +121,8 @@ export function ChoiceRow({ type, label, description, className, ...rest }: Choi
       className={selectableClass(
         rest.checked === true,
         cx(
-          'flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-3 py-2 text-body has-disabled:cursor-not-allowed has-disabled:opacity-50',
+          // relative がないと、隠した input の位置がずれ、押したときにダイアログごと動く
+          'relative flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-3 py-2 text-body has-disabled:cursor-not-allowed has-disabled:opacity-50',
           'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
           className,
         ),
@@ -179,7 +180,7 @@ export function ChoiceChips<T extends string>({
             className={selectableClass(
               option.value === value,
               cx(
-                'inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-body pointer-coarse:h-11',
+                'relative inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-body pointer-coarse:h-11',
                 'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
                 segmented && 'flex-1',
               ),

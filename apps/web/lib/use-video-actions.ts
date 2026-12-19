@@ -4,9 +4,12 @@ import { useCallback, useMemo } from 'react';
 import { usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import type { VideoCardActions } from '@/components/VideoCard';
+import { addTargetOn } from './add-target';
 import { api, unwrap } from './api/client';
 import { copy } from './copy';
 import { meKeys, useFavoriteIds } from './use-me';
+import { errorMessage, useToggleInPlaylist } from './use-playlists';
+import { openVideoDialog } from './video-dialog';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -46,6 +49,7 @@ export function useVideoActions(): { favoriteIds: ReadonlySet<string>; actions: 
   const toast = useToast();
   const { data } = useFavoriteIds();
   const { mutate } = useSetFavorite();
+  const { mutate: addTo } = useToggleInPlaylist();
   const favoriteIds = useMemo(() => (data ? new Set(data) : NONE), [data]);
 
   const add = useCallback(
@@ -69,16 +73,24 @@ export function useVideoActions(): { favoriteIds: ReadonlySet<string>; actions: 
           onUndo: () => mutate({ youtubeId, on: true }),
         });
       },
-      // M-04 と M-05 は P5-6 で作る。未ログインの M-10 は先に出す
       onAddToPlaylist: ({ youtubeId }, instrument) => {
-        if (requireAuth({ type: 'addToPlaylist', youtubeId, instrument }))
-          toast({ message: copy.notYet });
+        if (!requireAuth({ type: 'addToPlaylist', youtubeId, instrument })) return;
+        const target = addTargetOn(window.location.pathname);
+        if (!target) return openVideoDialog({ type: 'playlists', youtubeId, instrument });
+        addTo(
+          { playlistId: target.id, youtubeId, instrument },
+          {
+            onSuccess: () => toast({ message: copy.playlist.addedTo(target.name) }),
+            onError: (error) => toast({ message: errorMessage(error), tone: 'error' }),
+          },
+        );
       },
       onReport: ({ youtubeId }) => {
-        if (requireAuth({ type: 'report', youtubeId })) toast({ message: copy.notYet });
+        if (requireAuth({ type: 'report', youtubeId }))
+          openVideoDialog({ type: 'report', youtubeId });
       },
     }),
-    [requireAuth, favoriteIds, add, mutate, toast],
+    [requireAuth, favoriteIds, add, addTo, mutate, toast],
   );
   return { favoriteIds, actions };
 }

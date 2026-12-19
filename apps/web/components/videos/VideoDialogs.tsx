@@ -10,9 +10,11 @@ import {
   useVideoDialog,
 } from '@/lib/video-dialog';
 import { EditDialog, InstrumentsDialog } from './EditDialogs';
+import { PlaylistsDialog } from './PlaylistsDialog';
 import { RegisterDialog } from './RegisterDialog';
+import { ReportDialog } from './ReportDialog';
 
-/** M-01〜M-03 の置き場所。どの画面からも openVideoDialog で開く */
+/** M-01〜M-05 の置き場所。どの画面からも openVideoDialog で開く */
 export function VideoDialogs() {
   const pathname = usePathname();
   const { status } = useAuth();
@@ -25,6 +27,10 @@ export function VideoDialogs() {
   usePendingAction('addInstruments', ({ youtubeId }) =>
     openVideoDialog({ type: 'instruments', youtubeId }),
   );
+  usePendingAction('addToPlaylist', ({ youtubeId, instrument }) =>
+    openVideoDialog({ type: 'playlists', youtubeId, instrument }),
+  );
+  usePendingAction('report', ({ youtubeId }) => openVideoDialog({ type: 'report', youtubeId }));
   // 入力の途中で再ログインしたとき
   useEffect(() => {
     const draft = status === 'signedIn' ? readFormDraft() : null;
@@ -45,5 +51,9 @@ export function VideoDialogs() {
       return <EditDialog dialog={dialog} />;
     case 'instruments':
       return <InstrumentsDialog dialog={dialog} />;
+    case 'playlists':
+      return <PlaylistsDialog dialog={dialog} />;
+    case 'report':
+      return <ReportDialog dialog={dialog} />;
   }
 }

@@ -18,6 +18,13 @@ export function watchHref(
 
 export const artistHref = (artistId: string) => `/artist/?${new URLSearchParams({ id: artistId })}`;
 
+export const playlistHref = (playlistId: string) =>
+  `/playlist/?${new URLSearchParams({ id: playlistId })}`;
+
+/** 続きから開く位置。ほぼ最後まで見ていたら、最初から */
+export const resumeAt = (positionSec: number, durationSec?: number) =>
+  durationSec !== undefined && positionSec > durationSec - 5 ? 0 : positionSec;
+
 export function searchHref(options: { q?: string; filter?: InstrumentFilterValue; sort?: Sort }) {
   const query = new URLSearchParams();
   if (options.q) query.set('q', options.q);

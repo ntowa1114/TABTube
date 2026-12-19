@@ -1,16 +1,14 @@
 'use client';
 
 import type { Instrument } from '@tabtube/shared';
-import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Menu } from '@/components/ui/Menu';
 import { InlineError, Skeleton } from '@/components/ui/States';
-import { api, unwrap } from '@/lib/api/client';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
+import { usePlaylist } from '@/lib/use-playlists';
 import { replaceQuery } from '@/lib/use-url';
 
 /** プレイリストを順番に練習するときの、今の曲と前後の曲 */
@@ -18,12 +16,7 @@ export function useSetlist(
   playlistId: string | null,
   now: { youtubeId: string; instrument: Instrument | null },
 ) {
-  const { status } = useAuth();
-  const query = useQuery({
-    queryKey: ['playlist', playlistId, status],
-    queryFn: () => unwrap(api.playlists[':id'].$get({ param: { id: playlistId! } })),
-    enabled: playlistId !== null && status !== 'loading',
-  });
+  const query = usePlaylist(playlistId);
   const items = query.data?.items ?? [];
   const exact = items.findIndex(
     (i) => i.youtubeId === now.youtubeId && i.instrument === now.instrument,

@@ -304,7 +304,8 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
           <VideoArea
             youtubeId={youtubeId}
             onReport={() => {
-              if (requireAuth({ type: 'report', youtubeId })) toast({ message: copy.notYet });
+              if (requireAuth({ type: 'report', youtubeId }))
+                openVideoDialog({ type: 'report', youtubeId });
             }}
           />
         </div>

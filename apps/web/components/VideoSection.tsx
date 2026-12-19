@@ -1,12 +1,21 @@
 'use client';
 
-import type { VideoSummary } from '@tabtube/shared';
+import type { Instrument, VideoSummary } from '@tabtube/shared';
+import type { ReactNode } from 'react';
 import { instrumentToOpen } from '@/lib/library';
 import type { InstrumentFilterValue } from '@/lib/instruments';
 import { copy } from '@/lib/copy';
 import { SectionHeader } from './ui/SectionHeader';
 import { EmptyState } from './ui/States';
 import { VideoCard, VideoCardSkeleton, VideoGrid, type VideoCardActions } from './VideoCard';
+
+/** 一覧ごとにカードへ足すもの（マイページ） */
+export interface CardExtra {
+  preferredInstrument?: Instrument;
+  start?: number;
+  note?: string;
+  buttons?: ReactNode;
+}
 
 interface VideosProps {
   /** undefined は読み込み中 */
@@ -17,6 +26,7 @@ interface VideosProps {
   favoriteIds: ReadonlySet<string>;
   actions: VideoCardActions;
   skeletons?: number;
+  extra?: (video: VideoSummary) => CardExtra;
 }
 
 /** カードの一覧。読み込み中は同じ形の仮表示を出す */
@@ -28,6 +38,7 @@ export function Videos({
   favoriteIds,
   actions,
   skeletons = 6,
+  extra,
 }: VideosProps) {
   if (!videos) {
     return (
@@ -43,16 +54,21 @@ export function Videos({
   }
   return (
     <VideoGrid layout={layout} columns={columns}>
-      {videos.map((video) => (
-        <VideoCard
-          key={video.youtubeId}
-          video={video}
-          layout={layout}
-          preferredInstrument={instrumentToOpen(filter, video)}
-          isFavorite={favoriteIds.has(video.youtubeId)}
-          actions={actions}
-        />
-      ))}
+      {videos.map((video) => {
+        const { buttons, preferredInstrument, ...rest } = extra?.(video) ?? {};
+        return (
+          <VideoCard
+            key={video.youtubeId}
+            video={video}
+            layout={layout}
+            preferredInstrument={preferredInstrument ?? instrumentToOpen(filter, video)}
+            isFavorite={favoriteIds.has(video.youtubeId)}
+            actions={actions}
+            extra={buttons}
+            {...rest}
+          />
+        );
+      })}
     </VideoGrid>
   );
 }
