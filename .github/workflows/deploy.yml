@@ -86,7 +86,12 @@ jobs:
           url=$(aws cloudformation describe-stacks --stack-name tabtube-dev-web \
             --query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text)
           echo "Web: $url"
+          echo "SMOKE_BASE_URL=$url" >> "$GITHUB_ENV"
           curl -fsS "$url/" > /dev/null
           curl -fsS "$url/home/" > /dev/null
           curl -fsS "$url/api/v1/health" | grep -q '"ok":true'
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/v1/me")" = 401
+
+      - run: pnpm --filter @tabtube/e2e exec playwright install --with-deps --only-shell chromium
+      - name: ブラウザで動作確認
+        run: pnpm --filter @tabtube/e2e smoke

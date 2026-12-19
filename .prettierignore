@@ -9,4 +9,5 @@ pnpm-lock.yaml
 **/.next/
 **/cdk.out/
 **/coverage/
+**/test-results/
 **/next-env.d.ts

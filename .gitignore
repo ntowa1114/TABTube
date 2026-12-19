@@ -15,5 +15,7 @@ cdk.out/
 # misc
 .DS_Store
 coverage/
+test-results/
+playwright-report/
 dist/
 *.tsbuildinfo
