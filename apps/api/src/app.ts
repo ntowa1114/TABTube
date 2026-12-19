@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { identify, type AppEnv } from './auth';
+import { isThrottled } from './db/errors';
 import type { Deps } from './deps';
 import type { Config } from './env';
 import { HttpError } from './errors';
@@ -23,6 +24,13 @@ export function createApp(config: Config, deps: Deps) {
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json(err.toBody(), err.status);
     console.error(err);
+    if (isThrottled(err)) {
+      const busy = new HttpError(
+        'service_unavailable',
+        '混み合っています。1分ほど待ってから、もう一度お試しください',
+      );
+      return c.json(busy.toBody(), busy.status);
+    }
     return c.json(new HttpError('internal', 'サーバーでエラーが起きました').toBody(), 500);
   });
   app.notFound((c) => c.json(new HttpError('not_found', '見つかりません').toBody(), 404));

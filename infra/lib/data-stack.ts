@@ -19,13 +19,14 @@ export class DataStack extends Stack {
     const isProd = props.stage === 'prod';
     const removalPolicy = isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
 
-    // 無料枠（合計 25 RCU / 25 WCU）に収めるため、テーブルと GSI で 5 ずつのプロビジョンド
+    // 無料枠（dev と prod の合計で 25 RCU / 25 WCU）に収めるプロビジョンド。書き込みと GSI は 5 ずつ。
+    // prod のテーブルは、管理画面とカタログ作成が全体を読む（1回 約175 RCU）ので、残りの枠を足して 10
     this.table = new dynamodb.Table(this, 'Table', {
       tableName: `tabtube-${props.stage}`,
       partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PROVISIONED,
-      readCapacity: 5,
+      readCapacity: isProd ? 10 : 5,
       writeCapacity: 5,
       stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
       timeToLiveAttribute: 'ttl',

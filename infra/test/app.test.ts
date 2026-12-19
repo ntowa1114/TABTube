@@ -129,6 +129,22 @@ describe('DataStack', () => {
     });
   });
 
+  it('読み書きの容量は、dev と prod を合わせて無料枠（25）に収まる', () => {
+    const total = { ReadCapacityUnits: 0, WriteCapacityUnits: 0 };
+    for (const stage of ['dev', 'prod']) {
+      const tables = template(`tabtube-${stage}-data`, { stage }).findResources(
+        'AWS::DynamoDB::Table',
+      );
+      for (const { Properties: p } of Object.values(tables)) {
+        for (const x of [p, ...p.GlobalSecondaryIndexes]) {
+          total.ReadCapacityUnits += x.ProvisionedThroughput.ReadCapacityUnits;
+          total.WriteCapacityUnits += x.ProvisionedThroughput.WriteCapacityUnits;
+        }
+      }
+    }
+    expect(total).toEqual({ ReadCapacityUnits: 25, WriteCapacityUnits: 20 });
+  });
+
   it('prod は削除保護', () => {
     const prod = template('tabtube-prod-data', { stage: 'prod' });
     prod.hasResourceProperties('AWS::DynamoDB::Table', { DeletionProtectionEnabled: true });

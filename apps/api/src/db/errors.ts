@@ -11,6 +11,14 @@ export function failedConditionIndexes(err: unknown): number[] | null {
   return failed.length > 0 ? failed : null;
 }
 
+/** 読み書きの容量を使い切った。少し待てば回復する */
+export function isThrottled(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    ['ProvisionedThroughputExceededException', 'ThrottlingException'].includes(err.name)
+  );
+}
+
 export function isConditionalCheckFailed(err: unknown): boolean {
   return err instanceof ConditionalCheckFailedException;
 }

@@ -61,10 +61,21 @@ export const useVideos = (q: string, status: VideoStatus | '') =>
 type VideoPatch = Parameters<(typeof admin.videos)[':youtubeId']['$patch']>[0]['json'];
 type ArtistPatch = Parameters<(typeof admin.artists)[':artistId']['$patch']>[0]['json'];
 
-/** 変えたあとは全部読み直す（通報・動画・アーティストは互いに影響する） */
+/**
+ * 変えたあとは読み直す（通報・動画・アーティストは互いに影響する）。
+ * アーティストの一覧はテーブル全体を読むので、次に使うときまで遅らせる
+ */
 function useChange<T>(run: (input: T) => Promise<unknown>) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: run, onSettled: () => client.invalidateQueries() });
+  return useMutation({
+    mutationFn: run,
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['reports'] }),
+        client.invalidateQueries({ queryKey: ['videos'] }),
+        client.invalidateQueries({ queryKey: ['artists'], refetchType: 'none' }),
+      ]),
+  });
 }
 
 export const closeReport = (youtubeId: string) =>
@@ -81,11 +92,26 @@ export const useDeleteVideo = () =>
   useChange((youtubeId: string) =>
     unwrap(admin.videos[':youtubeId'].$delete({ param: { youtubeId } })),
   );
-export const usePatchArtist = () =>
-  useChange(({ artistId, ...json }: ArtistPatch & { artistId: string }) =>
-    unwrap(admin.artists[':artistId'].$patch({ param: { artistId }, json })),
-  );
-export const useMergeArtists = () =>
-  useChange((json: { fromId: string; intoId: string }) =>
-    unwrap(admin.artists.merge.$post({ json })),
-  );
+/** 読みは続けて何組も登録するので、一覧を読み直さず、返ってきた内容で書き換える */
+export const usePatchArtist = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ artistId, ...json }: ArtistPatch & { artistId: string }) =>
+      unwrap(admin.artists[':artistId'].$patch({ param: { artistId }, json })),
+    onSuccess: (saved) => {
+      client.setQueryData<Artist[]>(['artists'], (list) =>
+        list?.map((a) => (a.id === saved.id ? { ...a, ...saved } : a)),
+      );
+      void client.invalidateQueries({ queryKey: ['reports'] });
+      void client.invalidateQueries({ queryKey: ['videos'] });
+    },
+  });
+};
+export const useMergeArtists = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { fromId: string; intoId: string }) =>
+      unwrap(admin.artists.merge.$post({ json })),
+    onSettled: () => client.invalidateQueries(),
+  });
+};

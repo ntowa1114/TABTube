@@ -38,15 +38,21 @@ const replies: Record<string, unknown> = {
   'GET /admin/artists': { items: [artist('a1', 'WANIMA', 'わにま'), artist('a2', 'ワニマ2')] },
 };
 const sent: [string, unknown][] = [];
+const loaded: string[] = [];
 
 beforeEach(() => {
   sent.length = 0;
+  loaded.length = 0;
   vi.mocked(isAdmin).mockResolvedValue(true);
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url.replace('/api/v1', '')}`;
-    if (key in replies) return Response.json(replies[key]);
-    sent.push([key, init?.body ? JSON.parse(String(init.body)) : null]);
-    return Response.json({});
+    if (key in replies) {
+      loaded.push(key);
+      return Response.json(replies[key]);
+    }
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    sent.push([key, body]);
+    return Response.json({ id: key.split('/').at(-1), ...body });
   });
 });
 
@@ -100,6 +106,10 @@ it('読みのないアーティストだけに絞って、読みを入れる', a
       ['PATCH /admin/artists/a2', { name: 'ワニマ2', kana: 'わにまつー', aliases: [] }],
     ]),
   );
+  // 保存した内容は、一覧を読み直さずに反映する
+  await userEvent.click(screen.getByLabelText('読みがないものだけ'));
+  expect(await screen.findByText('わにまつー')).toBeTruthy();
+  expect(loaded.filter((k) => k === 'GET /admin/artists')).toHaveLength(1);
 });
 
 it('統合は、別の2組を選ぶまで押せない', async () => {

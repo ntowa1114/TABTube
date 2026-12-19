@@ -1,5 +1,6 @@
 import { GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Db } from '../src/db/client';
 import { createTestApp, videoId } from './helpers/app';
 import { setupTestDb } from './helpers/db';
 
@@ -26,6 +27,21 @@ describe('権限（DB 不要）', () => {
     );
     expect((await as(null).delete('/me')).status).toBe(401);
   });
+});
+
+it('読み書きの容量を使い切ったら 503 で、待つよう伝える（DB 不要）', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const send = vi
+    .fn()
+    .mockRejectedValue(
+      Object.assign(new Error('throttled'), { name: 'ProvisionedThroughputExceededException' }),
+    );
+  const { as } = createTestApp({ doc: { send }, table: 't' } as unknown as Db);
+  const res = await as('busy-admin', { admin: true }).get('/admin/videos');
+  expect(res.status).toBe(503);
+  expect(await res.json()).toMatchObject({ error: { code: 'service_unavailable' } });
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.restoreAllMocks();
 });
 
 interface ReportList {
@@ -121,9 +137,9 @@ describe.skipIf(!testDb)('通報と管理（DynamoDB）', () => {
     const byArtist = (await (
       await admin.get(`/admin/videos?q=${encodeURIComponent('通報あーてぃすと')}`)
     ).json()) as {
-      items: { youtubeId: string }[];
+      items: { youtubeId: string; artist: { name: string } }[];
     };
-    expect(byArtist.items.map((i) => i.youtubeId)).toEqual([v1]);
+    expect(byArtist.items).toMatchObject([{ youtubeId: v1, artist: { name: '通報アーティスト' } }]);
   });
 
   it('削除すると STATS と通報も消える', async () => {
