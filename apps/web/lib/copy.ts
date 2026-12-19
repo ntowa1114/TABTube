@@ -28,6 +28,8 @@ export const copy = {
     googlePrivacy: 'Googleプライバシーポリシー',
     youtubeApi: 'YouTube API Servicesを利用しています',
     label: '規約とポリシー',
+    contents: '目次',
+    updated: (date: string) => `最終更新日：${date}`,
   },
   top: {
     heading: ['弾きたい曲を、', '今日弾けるように。'],
@@ -78,6 +80,7 @@ export const copy = {
     saveFailed: '保存できませんでした',
     retry: 'もう一度試す',
     home: 'ホームへ戻る',
+    notFoundDescription: 'URLが変わったか、ページが削除された可能性があります。',
   },
   filter: {
     label: '楽器で絞り込む',
@@ -423,7 +426,6 @@ export const copy = {
   form: { auto: '自動入力', required: '必須' },
   close: '閉じる',
   cancel: 'キャンセル',
-  comingSoon: 'この画面は準備中です',
 } as const;
 
 /** M-10 の見出し。押した操作に合わせて変える */

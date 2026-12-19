@@ -72,6 +72,9 @@ jobs:
           out AuthDomain NEXT_PUBLIC_AUTH_DOMAIN
 
       - name: Web を書き出す
+        env:
+          # トップの使い方動画。GitHub の変数に入れると出る（なければ出さない）
+          NEXT_PUBLIC_INTRO_VIDEO_ID: ${{ vars.NEXT_PUBLIC_INTRO_VIDEO_ID }}
         run: pnpm --filter @tabtube/web --filter @tabtube/admin build
 
       - name: CDK でデプロイ
