@@ -198,7 +198,7 @@ interface Catalog {
 | ジョブ | タイミング | 内容 |
 | --- | --- | --- |
 | カタログ生成 | 変更時（30秒まとめ）＋毎時 | 上記4 |
-| YouTube 再取得 | 毎日 4:00 JST | `ytFetchedAt` が25日より古い動画を50件ずつ `videos.list` で取り直し、ytTitle・ytChannel・ytDurationSec を更新。消えた・非公開・埋め込み不可になった動画は `status = 'unavailable'` にする（再び見られるようになったら `active` に戻す）。1日のユニット消費をログに出す |
+| YouTube 再取得 | 毎日 4:00 JST | `ytFetchedAt` が25日より古い動画を50件ずつ `videos.list` で取り直し、ytTitle・ytChannel・ytDurationSec を更新。消えた・非公開・埋め込み不可・子ども向けになった動画は `status = 'unavailable'` にする（再び見られるようになったら `active` に戻す）。1日のユニット消費をログに出す |
 
 ## 8. ローカル開発
 

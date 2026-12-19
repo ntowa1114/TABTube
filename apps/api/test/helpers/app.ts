@@ -42,6 +42,7 @@ export class FakeYouTube implements YouTubeClient {
       channelTitle: 'チャンネル',
       durationSec: 240,
       embeddable: true,
+      madeForKids: false,
       privacyStatus: 'public',
       liveBroadcastContent: 'none',
       ...overrides,

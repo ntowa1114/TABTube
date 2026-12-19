@@ -6,6 +6,8 @@ export interface YouTubeVideo {
   channelTitle: string;
   durationSec: number | null;
   embeddable: boolean;
+  /** 「子ども向け」の動画 */
+  madeForKids: boolean;
   privacyStatus: 'public' | 'unlisted' | 'private' | string;
   liveBroadcastContent: 'none' | 'live' | 'upcoming' | string;
 }
@@ -50,13 +52,14 @@ export class YouTubeApiError extends Error {
   }
 }
 
-export type UnavailableReason = 'not_found' | 'private' | 'not_embeddable' | 'live';
+export type UnavailableReason = 'not_found' | 'private' | 'not_embeddable' | 'live' | 'made_for_kids';
 
 export const UNAVAILABLE_MESSAGES: Record<UnavailableReason, string> = {
   not_embeddable: 'この動画は埋め込みが許可されていないため登録できません',
   private: 'この動画は非公開のため登録できません',
   not_found: 'この動画は削除されています',
   live: 'ライブ配信中の動画は登録できません',
+  made_for_kids: '子ども向けに設定されている動画は登録できません',
 };
 
 /** 登録できない理由。登録できるなら null */
@@ -67,6 +70,8 @@ export function unavailableReason(video: YouTubeVideo | undefined): UnavailableR
   if (video.liveBroadcastContent === 'live' || video.liveBroadcastContent === 'upcoming') {
     return 'live';
   }
+  // 再生履歴などを記録しないことが YouTube の規約で求められるので、はじめから扱わない（90 の A-14）
+  if (video.madeForKids) return 'made_for_kids';
   return null;
 }
 
@@ -99,7 +104,7 @@ interface VideosListResponse {
     id: string;
     snippet?: { title?: string; channelTitle?: string; liveBroadcastContent?: string };
     contentDetails?: { duration?: string };
-    status?: { embeddable?: boolean; privacyStatus?: string };
+    status?: { embeddable?: boolean; privacyStatus?: string; madeForKids?: boolean };
   }[];
   error?: { message?: string };
 }
@@ -129,6 +134,7 @@ export function createYouTubeClient(getApiKey: () => Promise<string>): YouTubeCl
           channelTitle: item.snippet?.channelTitle ?? '',
           durationSec: parseIsoDuration(item.contentDetails?.duration),
           embeddable: item.status?.embeddable ?? false,
+          madeForKids: item.status?.madeForKids ?? false,
           privacyStatus: item.status?.privacyStatus ?? 'private',
           liveBroadcastContent: item.snippet?.liveBroadcastContent ?? 'none',
         });
