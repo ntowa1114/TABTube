@@ -1,0 +1,262 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readGuestHistory, writeGuestHistory } from '@/lib/history';
+import { clampPoint, resolvePoint } from '@/lib/player/ab-loop';
+import { nextRate, PlayerController } from '@/lib/player/controller';
+import { matchShortcut } from '@/lib/player/shortcuts';
+import { placeLabels, ticks } from '@/lib/player/timeline';
+import type { YouTubeApi } from '@/lib/player/youtube-api';
+
+const V1 = 'dQw4w9WgXcQ';
+const V2 = 'aaaaaaaaaaa';
+
+/** 本物と同じ癖（再生前の seekTo で再生が始まる、など）を持つ偽物 */
+class FakePlayer {
+  static last: FakePlayer;
+  time = 0;
+  rate = 1;
+  state = 5;
+  calls: string[] = [];
+  videoId: string;
+  constructor(
+    _el: HTMLElement,
+    readonly options: ConstructorParameters<YouTubeApi['Player']>[1],
+  ) {
+    this.videoId = options.videoId;
+    FakePlayer.last = this;
+  }
+  to(state: number) {
+    this.state = state;
+    this.options.events.onStateChange({ data: state });
+  }
+  playVideo() {
+    this.calls.push('play');
+    if (this.state !== 1) this.to(1);
+  }
+  pauseVideo() {
+    this.calls.push('pause');
+    this.to(2);
+  }
+  seekTo(sec: number) {
+    this.calls.push(`seek ${sec}`);
+    this.time = sec;
+    if (this.state !== 2 && this.state !== 1) this.to(1);
+  }
+  cueVideoById({ videoId, startSeconds = 0 }: { videoId: string; startSeconds?: number }) {
+    this.calls.push(`cue ${videoId} ${startSeconds}`);
+    this.videoId = videoId;
+    this.rate = 1;
+    this.state = 5;
+  }
+  getCurrentTime = () => this.time;
+  getDuration = () => 298.4;
+  getPlaybackRate = () => this.rate;
+  setPlaybackRate(rate: number) {
+    this.rate = rate;
+    this.options.events.onPlaybackRateChange({ data: rate });
+  }
+  getAvailablePlaybackRates = () => [0.25, 0.5, 0.75, 1, 1.5, 2];
+  destroy() {
+    this.calls.push('destroy');
+  }
+}
+const loadFake = async () => ({ Player: FakePlayer }) as unknown as YouTubeApi;
+
+async function start(options?: { start?: number }) {
+  const c = new PlayerController(loadFake);
+  c.attach(document.createElement('div'));
+  c.open(V1, options);
+  c.setActive(true);
+  await vi.advanceTimersByTimeAsync(0);
+  const yt = FakePlayer.last;
+  yt.options.events.onReady();
+  const tick = () => vi.advanceTimersByTimeAsync(60);
+  return { c, yt, tick, state: () => c.store.get() };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('PlayerController', () => {
+  it('開いただけ・位置を変えただけでは再生を始めない', async () => {
+    const { c, yt, state } = await start();
+    expect(yt.options.playerVars.autoplay).toBe(0);
+    c.seek(72);
+    c.loadLoop({ loopId: 'x', startSec: 80, endSec: 90 });
+    expect(yt.calls).toEqual([]);
+    expect(state()).toMatchObject({ playing: false, currentTime: 80, loop: true });
+    c.play();
+    expect(yt.time).toBe(80);
+    expect(state().playing).toBe(true);
+  });
+
+  it('動画の再生ボタンを直接押されても、選んだ位置と速度から始める', async () => {
+    const { c, yt } = await start();
+    c.seek(30);
+    c.setRate(0.75);
+    yt.rate = 1;
+    yt.to(1);
+    expect(yt.time).toBe(30);
+    expect(yt.rate).toBe(0.75);
+  });
+
+  it('B点まで来たら A点へ戻る。移動が反映されるまで二重に戻さない', async () => {
+    const { c, yt, tick, state } = await start();
+    c.play();
+    c.setPoint('a', 10);
+    expect(state().loop).toBe(false);
+    c.setPoint('b', 12);
+    expect(state().loop).toBe(true);
+    yt.calls = [];
+    yt.time = 11.9;
+    await tick();
+    expect(yt.calls).toEqual([]);
+    yt.time = 12.02;
+    yt.seekTo = (sec) => void yt.calls.push(`seek ${sec}`); // 反映が遅れている状態
+    await tick();
+    await tick();
+    expect(yt.calls).toEqual(['seek 10']);
+    expect(state().currentTime).toBe(10);
+    c.toggleLoop();
+    yt.time = 13;
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(state().currentTime).toBe(13);
+  });
+
+  it('B点が動画の終わりでもループする', async () => {
+    const { c, yt, tick, state } = await start();
+    c.play();
+    await tick();
+    c.setPoint('a', 290);
+    c.setPoint('b', 999);
+    expect(state().b).toBe(298.4);
+    yt.to(0);
+    expect(yt.time).toBe(290);
+    expect(state().playing).toBe(true);
+  });
+
+  it('A と B は逆にできない', async () => {
+    const { c, state } = await start();
+    c.setPoint('a', 10);
+    expect(c.setPoint('b', 10)).toBe(false);
+    expect(c.setPoint('b', 10.1)).toBe(true);
+    expect(c.nudge('a', 0.1)).toBe(false);
+    c.movePoint('a', 50);
+    expect(state()).toMatchObject({ a: 10, b: 10.1 });
+  });
+
+  it('隠したら一時停止し、同じ動画に戻ると位置・速度・A-Bを復元する', async () => {
+    const { c, yt, tick, state } = await start();
+    c.play();
+    c.setRate(0.5);
+    c.setPoint('a', 5);
+    c.setPoint('b', 9);
+    yt.time = 6.5;
+    await tick();
+    c.setActive(false);
+    expect(yt.calls.at(-1)).toBe('pause');
+    c.open(V2);
+    expect(state()).toMatchObject({ a: null, rate: 1, currentTime: 0 });
+    c.open(V1, { start: 100 });
+    expect(yt.calls.at(-1)).toBe(`cue ${V1} 6.5`);
+    expect(state()).toMatchObject({ a: 5, b: 9, loop: true, rate: 0.5, currentTime: 6.5 });
+  });
+
+  it('動画を開く前にログイン前の A-B を戻しても、消えない', async () => {
+    const c = new PlayerController(loadFake);
+    c.restoreLoop(V1, 12, 20);
+    c.open(V1);
+    expect(c.store.get()).toMatchObject({ a: 12, b: 20, loop: true });
+  });
+
+  it('続きからは、その位置を頭出しするだけ', async () => {
+    const { yt, state } = await start({ start: 83 });
+    expect(yt.calls).toEqual([`cue ${V1} 83`]);
+    expect(state().playing).toBe(false);
+  });
+
+  it('再生できない動画と、読み込めないときを区別する', async () => {
+    const { yt, state } = await start();
+    yt.options.events.onError({ data: 150 });
+    expect(state().status).toBe('unavailable');
+
+    const c = new PlayerController(() => Promise.reject(new Error()));
+    c.attach(document.createElement('div'));
+    c.open(V1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.store.get().status).toBe('offline');
+  });
+});
+
+describe('A-B と速度の計算', () => {
+  it('範囲', () => {
+    expect(resolvePoint({ a: 10, b: null }, 'b', 9, 100)).toBeNull();
+    expect(resolvePoint({ a: null, b: null }, 'a', -3, 100)).toBe(0);
+    expect(resolvePoint({ a: 1, b: 2 }, 'a', 1.1 + 0.1, 100)).toBe(1.2);
+    expect(clampPoint({ a: 10, b: 20 }, 'a', 25, 100)).toBe(19.9);
+    expect(clampPoint({ a: 10, b: 20 }, 'b', 500, 100)).toBe(100);
+    expect(nextRate([0.5, 1, 2], 0.75, 1)).toBe(1);
+    expect(nextRate([0.5, 1, 2], 2, 1)).toBeNull();
+  });
+});
+
+describe('matchShortcut', () => {
+  const key = (code: string, extra: Partial<KeyboardEvent> = {}) =>
+    matchShortcut({
+      code,
+      key: 'Process', // 日本語入力がオンのとき
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      repeat: false,
+      ...extra,
+    });
+  it('キーの位置で判定する', () => {
+    expect(key('KeyA')).toEqual({ type: 'setPoint', point: 'a' });
+    expect(key('Digit3')).toEqual({ type: 'loadLoop', index: 2 });
+    expect(key('ArrowLeft', { shiftKey: true })).toEqual({ type: 'seekBy', sec: -10 });
+    expect(key('Slash', { shiftKey: true })).toEqual({ type: 'help' });
+    expect(key('KeyR', { ctrlKey: true })).toBeNull();
+    expect(key('KeyL', { repeat: true })).toBeNull();
+  });
+  it('日本語配列の [ ] も正しい向きにする', () => {
+    expect(key('BracketLeft', { key: '[' })).toEqual({ type: 'stepRate', direction: -1 });
+    expect(key('BracketRight', { key: '[' })).toEqual({ type: 'stepRate', direction: -1 });
+    expect(key('Backslash', { key: ']' })).toEqual({ type: 'stepRate', direction: 1 });
+    expect(key('BracketLeft', { key: '@' })).toBeNull();
+  });
+});
+
+describe('タイムライン', () => {
+  it('目盛りを間引く', () => {
+    expect(ticks(298, 880)).toEqual([60, 120, 180, 240]);
+    expect(ticks(3600, 880)).toHaveLength(11);
+    expect(ticks(298, 326)).toEqual([120, 240]);
+  });
+  it('重なる区間は2段目、それでも重なれば番号だけ', () => {
+    const loop = (startSec: number) => ({ startSec, name: 'ギターソロ' });
+    const boxes = placeLabels([loop(0), loop(5), loop(8), loop(200)], 300, 600);
+    expect(boxes.map((b) => [b.row, b.short])).toEqual([
+      [0, false],
+      [1, false],
+      [0, true],
+      [0, false],
+    ]);
+  });
+});
+
+it('未ログインの履歴は、同じ動画を1件にまとめて新しい順に残す', () => {
+  const entry = (youtubeId: string, day: number, positionSec = 0) => ({
+    youtubeId,
+    instrument: 'guitar' as const,
+    positionSec,
+    openedAt: `2026-12-0${day}T00:00:00.000Z`,
+  });
+  writeGuestHistory(entry(V1, 1));
+  writeGuestHistory(entry(V2, 2));
+  writeGuestHistory(entry(V1, 3, 83.4));
+  expect(readGuestHistory().map((e) => [e.youtubeId, e.positionSec])).toEqual([
+    [V1, 83.4],
+    [V2, 0],
+  ]);
+});

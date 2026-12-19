@@ -1,0 +1,162 @@
+'use client';
+
+import type { Instrument, VideoSummary } from '@tabtube/shared';
+import { ChevronDown, Ellipsis, ExternalLink, Flag, Heart, Keyboard, ListPlus } from 'lucide-react';
+import Link from 'next/link';
+import { useRef, useState } from 'react';
+import { IconButton } from '@/components/ui/IconButton';
+import { Menu } from '@/components/ui/Menu';
+import { Skeleton } from '@/components/ui/States';
+import type { VideoCardActions } from '@/components/VideoCard';
+import { copy } from '@/lib/copy';
+import { cx } from '@/lib/cx';
+import { INSTRUMENT_VIEW } from '@/lib/instruments';
+import { artistHref } from '@/lib/links';
+import { player } from '@/lib/player/controller';
+import { playerUi } from '@/lib/player/ui';
+import { useIsDesktop } from '@/lib/use-url';
+
+interface InfoCardProps {
+  className: string;
+  video: VideoSummary | undefined;
+  instrument: Instrument | null;
+  isFavorite: boolean;
+  actions: VideoCardActions;
+  onInstrument: (instrument: Instrument) => void;
+}
+
+export function InfoCard({
+  className,
+  video,
+  instrument,
+  isFavorite,
+  actions,
+  onInstrument,
+}: InfoCardProps) {
+  const instrumentRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<'instrument' | 'menu' | null>(null);
+  const desktop = useIsDesktop();
+  const layout = 'flex items-center gap-x-4 gap-y-3 px-4 py-2.5 max-lg:flex-wrap max-lg:py-3';
+
+  if (!video || !instrument) {
+    return (
+      <section className={cx(layout, 'min-h-17', className)}>
+        <Skeleton className="h-10 w-60" />
+      </section>
+    );
+  }
+  return (
+    <section className={cx(layout, 'phone-landscape:col-start-2', className)}>
+      <div className="min-w-0 flex-1 max-lg:basis-full">
+        <h1
+          title={video.songTitle}
+          className="truncate text-[20px] leading-tight font-bold lg:text-title lg:leading-7"
+        >
+          {video.songTitle}
+        </h1>
+        <p className="flex text-body leading-5">
+          <Link
+            href={artistHref(video.artist.id)}
+            title={video.artist.name}
+            className="truncate text-accent hover:underline max-lg:py-1"
+          >
+            {video.artist.name}
+          </Link>
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <button
+          ref={instrumentRef}
+          type="button"
+          aria-label={`${copy.player.instrument}：${INSTRUMENT_VIEW[instrument].label}`}
+          aria-haspopup="menu"
+          aria-expanded={open === 'instrument'}
+          onClick={() => setOpen(open === 'instrument' ? null : 'instrument')}
+          className="inline-flex h-11 items-center gap-2 rounded-control border border-accent/30 bg-accent-subtle px-3 text-body font-bold text-accent"
+        >
+          <ChevronDown size={14} aria-hidden />
+          {INSTRUMENT_VIEW[instrument].label}
+        </button>
+        <IconButton
+          icon={Heart}
+          size={44}
+          label={`${isFavorite ? copy.video.unfavorite : copy.video.favorite}（F）`}
+          aria-pressed={isFavorite}
+          className={isFavorite ? '[&>svg]:fill-danger [&>svg]:text-danger' : undefined}
+          onClick={() => actions.onToggleFavorite(video)}
+        />
+        <IconButton
+          icon={ListPlus}
+          size={44}
+          label={copy.video.addToPlaylist}
+          onClick={() => actions.onAddToPlaylist(video, instrument)}
+        />
+        <IconButton
+          ref={menuRef}
+          icon={Ellipsis}
+          size={44}
+          label={copy.player.menu}
+          aria-haspopup="menu"
+          aria-expanded={open === 'menu'}
+          onClick={() => setOpen(open === 'menu' ? null : 'menu')}
+        />
+      </div>
+      {open === 'instrument' && (
+        <Menu
+          label={copy.player.instrument}
+          anchorRef={instrumentRef}
+          onClose={() => setOpen(null)}
+          items={video.instruments.map((i) => ({
+            id: i,
+            label: INSTRUMENT_VIEW[i].label,
+            checked: i === instrument,
+            onSelect: () => onInstrument(i),
+          }))}
+        />
+      )}
+      {open === 'menu' && (
+        <Menu
+          label={copy.player.menu}
+          anchorRef={menuRef}
+          onClose={() => setOpen(null)}
+          items={[
+            {
+              id: 'report',
+              label: copy.video.report,
+              icon: Flag,
+              onSelect: () => actions.onReport(video),
+            },
+            {
+              id: 'youtube',
+              label: copy.player.openYouTube,
+              icon: ExternalLink,
+              onSelect: () => {
+                player.pause();
+                window.open(
+                  `https://www.youtube.com/watch?v=${video.youtubeId}`,
+                  '_blank',
+                  'noreferrer',
+                );
+              },
+            },
+            // スマホにはキーボードがないので出さない
+            ...(desktop
+              ? [
+                  {
+                    id: 'shortcuts',
+                    label: copy.player.help,
+                    icon: Keyboard,
+                    onSelect: () => {
+                      player.pause();
+                      playerUi.set({ help: true });
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+    </section>
+  );
+}

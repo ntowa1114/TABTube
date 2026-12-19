@@ -10,7 +10,7 @@
 | S-01 | ホーム | `/home` | 不要 | 表示 |
 | S-02 | 検索 | `/search?q=&i=&sort=` | 不要（YouTube検索・登録は必要） | 表示 |
 | S-03 | アーティスト | `/artist?id=` | 不要 | 表示 |
-| S-04 | プレイヤー | `/watch?v={youtubeId}&i={instrument}&list={playlistId}` | 不要（保存系は必要） | 自動で隠す |
+| S-04 | プレイヤー | `/watch?v={youtubeId}&i={instrument}&list={playlistId}&t={秒}` | 不要（保存系は必要） | 自動で隠す |
 | S-05 | マイページ | `/me?tab=favorites|playlists|history|uploads` | 必要 | 表示 |
 | S-06 | プレイリスト詳細 | `/playlist?id=` | 自分のものは必要、共有リンクは不要 | 表示 |
 | S-07 | 設定 | `/me/settings` | 必要 | 表示 |

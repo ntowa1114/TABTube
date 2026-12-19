@@ -2,11 +2,17 @@ import type { Instrument } from '@tabtube/shared';
 import type { InstrumentFilterValue } from './instruments';
 import type { Sort } from './library';
 
-/** 静的書き出しなので、ID はすべてクエリで渡す（02 §1） */
-export function watchHref(youtubeId: string, instrument?: Instrument, playlistId?: string) {
+/** start は「続きから」の秒。静的書き出しなので、ID はすべてクエリで渡す（02 §1） */
+export function watchHref(
+  youtubeId: string,
+  instrument?: Instrument,
+  playlistId?: string,
+  start = 0,
+) {
   const query = new URLSearchParams({ v: youtubeId });
   if (instrument) query.set('i', instrument);
   if (playlistId) query.set('list', playlistId);
+  if (start >= 1) query.set('t', String(Math.floor(start)));
   return `/watch/?${query}`;
 }
 
