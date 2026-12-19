@@ -157,6 +157,7 @@ interface Catalog {
 | `GET /me/loops?v={youtubeId}` | 必須 | その動画の区間 |
 | `POST /me/loops` / `PATCH /me/loops/{loopId}` / `DELETE …` | 必須 | 作成・編集（名前、時刻、メモ、pos）・削除 |
 | `GET /me/playlists` | 必須 | 本人のプレイリスト一覧 |
+| `GET /me/playlists/with/{youtubeId}` | 必須 | その動画が入っている本人のプレイリストと、曲の itemId（M-04 のチェック用） |
 | `GET /me/uploads` | 必須 | 本人が登録した動画（GSI1） |
 | `POST /playlists` | 必須 | 作成（50個まで） |
 | `GET /playlists/{id}` | 任意 | 本人のもの、または `visibility = link` のものだけ返す。それ以外は404 |
@@ -170,6 +171,7 @@ interface Catalog {
 | `POST /videos` | 必須 | 登録。サーバー側でも `videos.list` で可否を確かめる |
 | `PATCH /videos/{youtubeId}` | 必須（登録者 or 管理者） | 曲名・アーティスト・楽器の編集 |
 | `POST /videos/{youtubeId}/instruments` | 必須 | まだない楽器だけを追加 |
+| `GET /videos/{youtubeId}/reports/mine` | 必須 | 自分が通報済みか（M-05 の表示用） |
 | `POST /videos/{youtubeId}/reports` | 必須 | 通報（1人1回。重複は409）。管理者へ SNS でメール通知 |
 | `GET /admin/reports` | 管理者 | 未処理の通報（GSI1 `REPORTS#open`） |
 | `POST /admin/reports/{youtubeId}/close` | 管理者 | 問題なしとして閉じる |

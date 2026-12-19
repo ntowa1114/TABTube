@@ -70,6 +70,10 @@ describe.skipIf(!testDb)('通報と管理（DynamoDB）', () => {
     expect(notifications.at(-1)?.message).toContain('曲名・アーティストが違う');
 
     // 1人1回
+    const mine = async (sub: string) =>
+      (await (await as(sub).get(`/videos/${v1}/reports/mine`)).json()) as unknown;
+    expect(await mine('adm-u1')).toEqual({ reported: true });
+    expect(await mine('adm-u2')).toEqual({ reported: false });
     expect((await as('adm-u1').post(`/videos/${v1}/reports`, { reason: 'other' })).status).toBe(
       409,
     );

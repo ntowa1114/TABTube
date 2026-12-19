@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { requireUser, type AppEnv } from '../auth';
 import { deleteAccount } from '../services/account';
-import { listMyPlaylists } from '../services/playlists';
+import { listUploads } from '../services/library';
+import { findVideoInPlaylists, listMyPlaylists } from '../services/playlists';
+import { youtubeIdParam } from '../validate';
 
 /**
  * 名前とアイコンはアクセストークンに入っていないので、フロントが IDトークンから読む（90 の A-04）。
@@ -18,4 +20,11 @@ export const meRoutes = new Hono<AppEnv>()
   })
   .get('/playlists', requireUser, async (c) => {
     return c.json({ items: await listMyPlaylists(c.var.deps, c.var.user!) });
+  })
+  .get('/playlists/with/:youtubeId', requireUser, youtubeIdParam, async (c) => {
+    const { youtubeId } = c.req.valid('param');
+    return c.json({ items: await findVideoInPlaylists(c.var.deps, c.var.user!, youtubeId) });
+  })
+  .get('/uploads', requireUser, async (c) => {
+    return c.json({ items: await listUploads(c.var.deps, c.var.user!) });
   });

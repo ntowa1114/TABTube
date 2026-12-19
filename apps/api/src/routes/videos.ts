@@ -7,7 +7,7 @@ import {
 import { Hono } from 'hono';
 import { requireUser, type AppEnv } from '../auth';
 import { addInstruments, createVideo, getVideo, updateVideo } from '../services/library';
-import { createReport } from '../services/reports';
+import { createReport, hasReported } from '../services/reports';
 import { body, youtubeIdParam } from '../validate';
 
 export const videoRoutes = new Hono<AppEnv>()
@@ -33,6 +33,10 @@ export const videoRoutes = new Hono<AppEnv>()
       return c.json(await addInstruments(c.var.deps, youtubeId, instruments, c.var.user!));
     },
   )
+  .get('/:youtubeId/reports/mine', requireUser, youtubeIdParam, async (c) => {
+    const { youtubeId } = c.req.valid('param');
+    return c.json({ reported: await hasReported(c.var.deps, c.var.user!, youtubeId) });
+  })
   .post('/:youtubeId/reports', requireUser, youtubeIdParam, body(createReportSchema), async (c) => {
     const { youtubeId } = c.req.valid('param');
     await createReport(c.var.deps, c.var.user!, youtubeId, c.req.valid('json'));

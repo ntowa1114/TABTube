@@ -13,7 +13,7 @@ import { keys } from '../db/keys';
 import { batchWriteAll, queryAll } from '../db/query';
 import type { Deps } from '../deps';
 import { HttpError } from '../errors';
-import type { ArtistItem, VideoItem } from './library';
+import { getArtistItems, type VideoItem } from './library';
 
 type TransactItem = NonNullable<TransactWriteCommandInput['TransactItems']>[number];
 
@@ -87,6 +87,18 @@ const entryDto = (e: PlaylistEntry) => ({
 export async function listMyPlaylists(deps: Deps, user: AuthUser) {
   const entries = await queryAll<PlaylistEntry>(deps.db, keys.user(user.sub), 'PL#');
   return entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(entryDto);
+}
+
+/** その動画が入っていれば、そのリストの曲の ID。「プレイリストに追加」のチェックに使う */
+export async function findVideoInPlaylists(deps: Deps, user: AuthUser, youtubeId: string) {
+  const entries = await queryAll<PlaylistEntry>(deps.db, keys.user(user.sub), 'PL#');
+  const found = await Promise.all(
+    entries.map(async ({ playlistId }) => {
+      const item = (await listItems(deps, playlistId)).find((i) => i.youtubeId === youtubeId);
+      return item ? [{ playlistId, itemId: item.itemId }] : [];
+    }),
+  );
+  return found.flat();
 }
 
 async function assertUnderLimit(deps: Deps, user: AuthUser) {
@@ -195,19 +207,7 @@ async function batchGetVideos(deps: Deps, youtubeIds: string[]) {
   }
   const active = videos.filter((v) => v.status === 'active');
   const artistIds = [...new Set(active.map((v) => v.artistId))];
-  const artists = new Map<string, ArtistItem>();
-  for (let i = 0; i < artistIds.length; i += 100) {
-    const res = await deps.db.doc.send(
-      new BatchGetCommand({
-        RequestItems: {
-          [deps.db.table]: { Keys: artistIds.slice(i, i + 100).map((id) => keys.artist(id)) },
-        },
-      }),
-    );
-    for (const a of (res.Responses?.[deps.db.table] ?? []) as ArtistItem[]) {
-      artists.set(a.artistId, a);
-    }
-  }
+  const artists = await getArtistItems(deps, artistIds);
   for (const v of active) {
     result.set(v.youtubeId, {
       songTitle: v.songTitle,
