@@ -39,7 +39,7 @@ TABTube/
 
 | スタック | 中身 | 依存 |
 | --- | --- | --- |
-| `DataStack` | DynamoDB テーブル1つ（PITR有効、プロビジョンド 5RCU/5WCU（prod のテーブルだけ 10RCU。dev・prod・GSI の合計で無料枠の 25RCU）、Streams：NEW_AND_OLD_IMAGES、TTL属性 `ttl`）、カタログ用S3バケット | なし |
+| `DataStack` | DynamoDB テーブル1つ（PITR有効、容量は dev がプロビジョンド 5RCU/5WCU、prod がオンデマンド（上限は毎秒 300 読み取り・50 書き込み。A-15）、Streams：NEW_AND_OLD_IMAGES、TTL属性 `ttl`）、カタログ用S3バケット | なし |
 | `AuthStack` | Cognito ユーザープール、Google IdP、マネージドログイン（ドメイン接頭辞 `tabtube-{stage}`）、アプリクライアント（パブリック、認可コード＋PKCE）、`admin` グループ | なし |
 | `ApiStack` | HTTP API、JWTオーソライザー（Cognito）、Lambda（Node.js 22、arm64、512MB、esbuildでまとめる、VPCに入れない）、スロットリング | Data, Auth |
 | `JobsStack` | カタログ生成 Lambda（DynamoDB Streams＋1時間ごと）、YouTube再取得 Lambda（EventBridge Scheduler 毎日4:00 JST） | Data |

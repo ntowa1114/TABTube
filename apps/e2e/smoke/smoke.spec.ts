@@ -33,7 +33,11 @@ test('規約類を開ける', async ({ page }) => {
   }
 });
 
-test('ないページは 404、ログインが必要な API は 401', async ({ page, request }) => {
+test('robots.txt があり、ないページは 404、ログインが必要な API は 401', async ({
+  page,
+  request,
+}) => {
+  expect(await (await request.get('/robots.txt')).text()).toContain('GPTBot');
   expect((await page.goto('/nai-page/'))?.status()).toBe(404);
   await expect(page.getByText('ページが見つかりません')).toBeVisible();
   expect((await request.get('/api/v1/me')).status()).toBe(401);
