@@ -2,11 +2,21 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ErrorPage from '@/app/error';
 import PrivacyPage from '@/app/privacy/page';
+import robots from '@/app/robots';
 import TermsPage from '@/app/terms/page';
 
 afterEach(() => vi.restoreAllMocks());
 
 const hrefs = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+
+it('robots.txt は、AIの収集ボットだけを断り、検索エンジンは通す', () => {
+  const [ai, others] = robots().rules as { userAgent: string | string[]; disallow: string }[];
+  expect(ai).toMatchObject({
+    userAgent: expect.arrayContaining(['GPTBot', 'CCBot']),
+    disallow: '/',
+  });
+  expect(others).toEqual({ userAgent: '*', disallow: '/api/' });
+});
 
 describe('規約とポリシー', () => {
   it.each([
