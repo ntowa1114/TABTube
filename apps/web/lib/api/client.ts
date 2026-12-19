@@ -57,6 +57,7 @@ export const api = hc<AppType>('/', { fetch: authorizedFetch }).api.v1;
 export async function unwrap<T>(request: Promise<ClientResponse<T, number, string>>): Promise<T> {
   const res = await request;
   if (!res.ok) throw await toApiError(res as unknown as Response);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  // 204 のほか、通報のように中身のない 201 もある
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }

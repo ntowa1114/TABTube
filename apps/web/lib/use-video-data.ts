@@ -10,6 +10,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { api, unwrap } from './api/client';
 import { ApiRequestError } from './api/errors';
 import { withoutVideo, withVideo, type Library } from './library';
+import { meKeys } from './use-me';
 
 export type VideoDetail = InferResponseType<(typeof api.videos)[':youtubeId']['$get'], 200>;
 export type YouTubeLookup = InferResponseType<
@@ -91,6 +92,7 @@ function applyVideo(
   const { youtubeId } = video;
   client.setQueryData<Library>(['library'], (l) => l && withVideo(l, video, artist));
   client.setQueryData(keys.detail(youtubeId), video);
+  void client.invalidateQueries({ queryKey: meKeys.uploads });
   client.setQueryData<YouTubeLookup>(
     keys.lookup(youtubeId),
     (l) => l && { ...l, registrable: false, registered: video },
@@ -131,6 +133,7 @@ export function useVideoMutations(youtubeId: string) {
     mutationFn: () => unwrap(api.admin.videos[':youtubeId'].$delete({ param })),
     onSuccess: () => {
       client.setQueryData<Library>(['library'], (l) => l && withoutVideo(l, youtubeId));
+      void client.invalidateQueries({ queryKey: meKeys.uploads });
       void client.resetQueries({ queryKey: keys.detail(youtubeId) });
       client.removeQueries({ queryKey: keys.lookup(youtubeId) });
     },

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { movedPos } from '@/components/player/SectionsPanel';
+import { movedPos } from '@/lib/use-sortable';
 
 it('並べ替えた位置の前後に入る値を作る', () => {
   const loops = ['a0', 'a1', 'a2'].map((pos) => ({ pos }));

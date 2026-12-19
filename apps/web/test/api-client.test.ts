@@ -26,6 +26,12 @@ describe('API クライアント', () => {
     expect(sentToken(0)).toBe('Bearer t1');
   });
 
+  it('通報（201）のように中身のない成功も、失敗にしない', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
+    const args = { param: { youtubeId: 'x' }, json: { reason: 'other' as const } };
+    expect(await unwrap(api.videos[':youtubeId'].reports.$post(args))).toBeUndefined();
+  });
+
   it('401 ならトークンを取り直して1回だけやり直す', async () => {
     const expired = vi.fn();
     const off = onUnauthorized(expired);

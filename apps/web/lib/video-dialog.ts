@@ -3,11 +3,13 @@ import { player } from './player/controller';
 import { readItem, writeItem } from './storage';
 import { createStore, useStore } from './store';
 
-/** M-01〜M-03。register で youtubeId がなければ、URL の入力から始める */
+/** M-01〜M-05。register で youtubeId がなければ、URL の入力から始める */
 export type VideoDialog =
   | { type: 'register'; youtubeId?: string }
   | { type: 'edit'; youtubeId: string }
-  | { type: 'instruments'; youtubeId: string };
+  | { type: 'instruments'; youtubeId: string }
+  | { type: 'playlists'; youtubeId: string; instrument: Instrument }
+  | { type: 'report'; youtubeId: string };
 
 const store = createStore<{ dialog: VideoDialog | null }>({ dialog: null });
 

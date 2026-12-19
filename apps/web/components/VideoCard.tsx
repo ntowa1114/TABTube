@@ -28,6 +28,12 @@ interface VideoCardProps {
   preferredInstrument?: Instrument;
   isFavorite: boolean;
   actions: VideoCardActions;
+  /** 続きから開くときの秒 */
+  start?: number;
+  /** 「2時間前」など、アーティスト名の下に添える文字 */
+  note?: string;
+  /** 右のボタンの前に足すもの（マイページの「編集」など） */
+  extra?: ReactNode;
 }
 
 export function VideoCard({
@@ -36,6 +42,9 @@ export function VideoCard({
   preferredInstrument,
   isFavorite,
   actions,
+  start,
+  note,
+  extra,
 }: VideoCardProps) {
   const { youtubeId, songTitle, artist, instruments, favoriteCount, durationSec } = video;
   const cardRef = useRef<HTMLElement>(null);
@@ -87,7 +96,7 @@ export function VideoCard({
           <h3 title={songTitle} className="truncate text-item font-bold">
             {/* after でカード全体を押せるようにする。ほかのリンクやボタンは z-10 で上に出す */}
             <Link
-              href={watchHref(youtubeId, instrument)}
+              href={watchHref(youtubeId, instrument, undefined, start)}
               onClick={() =>
                 rememberLaunch(youtubeId, cardRef.current?.querySelector('[data-thumb]') ?? null)
               }
@@ -105,6 +114,7 @@ export function VideoCard({
               {artist.name}
             </Link>
           </p>
+          {note && <p className="text-meta text-muted">{note}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {instruments.map((i) => (
               <InstrumentBadge
@@ -130,12 +140,15 @@ export function VideoCard({
             </span>
           </div>
         </div>
-        <div className="relative z-10 -mr-1.5 flex shrink-0">
+        <div className="relative z-10 -mr-1.5 flex shrink-0 items-center">
+          {extra}
           <IconButton
             plain
             size={32}
             icon={ListPlus}
             label={copy.video.addToPlaylist}
+            // ボタンが増える一覧では、スマホで曲名が読めるようにメニューへ移す
+            className={extra ? 'max-sm:hidden' : undefined}
             onClick={() => actions.onAddToPlaylist(video, instrument)}
           />
           <IconButton
@@ -157,6 +170,16 @@ export function VideoCard({
           anchorRef={menuRef}
           onClose={() => setMenuOpen(false)}
           items={[
+            ...(extra
+              ? [
+                  {
+                    id: 'playlist',
+                    label: copy.video.addToPlaylist,
+                    icon: ListPlus,
+                    onSelect: () => actions.onAddToPlaylist(video, instrument),
+                  },
+                ]
+              : []),
             {
               id: 'favorite',
               label: isFavorite ? copy.video.unfavorite : copy.video.favorite,

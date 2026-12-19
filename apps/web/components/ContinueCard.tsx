@@ -1,7 +1,7 @@
 import { formatTime, type Instrument } from '@tabtube/shared';
 import { Bookmark, Play } from 'lucide-react';
 import { copy } from '@/lib/copy';
-import { watchHref } from '@/lib/links';
+import { resumeAt, watchHref } from '@/lib/links';
 import { InstrumentBadge } from './InstrumentBadge';
 import { Thumbnail } from './Thumbnail';
 import { ButtonLink } from './ui/Button';
@@ -21,13 +21,7 @@ interface ContinueCardProps {
 export function ContinueCard(props: ContinueCardProps) {
   const { youtubeId, songTitle, artistName, instrument, positionSec, durationSec, loopCount } =
     props;
-  const href = watchHref(
-    youtubeId,
-    instrument,
-    undefined,
-    // ほぼ最後まで見ていたら、最初から
-    durationSec !== undefined && positionSec > durationSec - 5 ? 0 : positionSec,
-  );
+  const href = watchHref(youtubeId, instrument, undefined, resumeAt(positionSec, durationSec));
   const position = [positionSec, durationSec]
     .filter((sec) => sec !== undefined)
     .map((sec) => formatTime(sec, false))

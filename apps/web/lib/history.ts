@@ -24,3 +24,5 @@ export function writeGuestHistory(entry: HistoryEntry): void {
   const items = [entry, ...rest].slice(0, HISTORY_LIMIT);
   writeItem('local', GUEST_HISTORY_STORAGE_KEY, JSON.stringify(items));
 }
+
+export const clearGuestHistory = () => writeItem('local', GUEST_HISTORY_STORAGE_KEY, null);

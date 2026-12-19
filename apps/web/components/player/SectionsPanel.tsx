@@ -2,19 +2,12 @@
 
 import { formatTime } from '@tabtube/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { generateKeyBetween } from 'fractional-indexing';
-import { Bookmark, Ellipsis, GripVertical, Pencil, Replace, Trash2 } from 'lucide-react';
-import {
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
-  type RefObject,
-} from 'react';
+import { Bookmark, Ellipsis, Pencil, Replace, Trash2 } from 'lucide-react';
+import { useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { TextArea, TextField } from '@/components/ui/Form';
+import { Grip } from '@/components/ui/Grip';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu } from '@/components/ui/Menu';
 import { Popover } from '@/components/ui/Popover';
@@ -26,6 +19,7 @@ import { useIsDesktop } from '@/lib/use-url';
 import { same, type Draft } from '@/lib/player/draft';
 import { sectionColors } from '@/lib/player/timeline';
 import { useLoopMutations, type Loop } from '@/lib/use-loop-mutations';
+import { useSortable, type GripProps } from '@/lib/use-sortable';
 import { DraftCard } from './DraftCard';
 
 interface SectionsPanelProps {
@@ -128,62 +122,22 @@ interface SectionListProps {
   onDelete: (loop: Loop) => void;
 }
 
-/** from 番目を to 番目へ動かしたときの並び順の値。前後の間に入る文字列を作る */
-export function movedPos(loops: readonly { pos: string }[], from: number, to: number): string {
-  const rest = loops.filter((_, i) => i !== from);
-  return generateKeyBetween(rest[to - 1]?.pos ?? null, rest[to]?.pos ?? null);
-}
-
 function SectionList({ loops, disabled, onMove, onEdit, onDelete }: SectionListProps) {
-  const listRef = useRef<HTMLOListElement>(null);
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-
   const colors = sectionColors(loops);
-  const order = loops.map((loop, i) => ({ loop, i }));
-  if (drag) order.splice(drag.to, 0, ...order.splice(drag.from, 1));
-
-  const move = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= loops.length) return;
-    onMove(loops[from]!.loopId, movedPos(loops, from, to));
-  };
-  const indexAt = (clientY: number) => {
-    const rows = Array.from(listRef.current?.children ?? []);
-    const found = rows.findIndex((row) => clientY < row.getBoundingClientRect().bottom);
-    return found === -1 ? rows.length - 1 : found;
-  };
-
+  const { listRef, order, grip } = useSortable(loops, (loop, pos) => onMove(loop.loopId, pos));
   return (
     <ol ref={listRef}>
-      {order.map(({ loop, i }, shown) => (
+      {order.map(({ item: loop, index, dragging }, shown) => (
         <SectionRow
           key={loop.loopId}
           loop={loop}
           number={shown + 1}
           color={colors.get(loop.loopId)!}
           disabled={disabled}
-          dragging={drag?.from === i}
+          dragging={dragging}
           onEdit={(patch) => onEdit(loop.loopId, patch)}
           onDelete={() => onDelete(loop)}
-          grip={{
-            onPointerDown: (e) => {
-              if (e.button !== 0) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDrag({ from: i, to: i });
-            },
-            onPointerMove: (e) => {
-              if (drag) setDrag({ ...drag, to: indexAt(e.clientY) });
-            },
-            onPointerUp: () => {
-              if (drag) move(drag.from, drag.to);
-              setDrag(null);
-            },
-            onPointerCancel: () => setDrag(null),
-            onKeyDown: (e) => {
-              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-              e.preventDefault();
-              move(i, i + (e.key === 'ArrowUp' ? -1 : 1));
-            },
-          }}
+          grip={grip(index)}
         />
       ))}
     </ol>
@@ -198,13 +152,7 @@ interface SectionRowProps {
   dragging: boolean;
   onEdit: (patch: Partial<Loop>) => void;
   onDelete: () => void;
-  grip: {
-    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => void;
-    onPointerMove: (e: PointerEvent) => void;
-    onPointerUp: () => void;
-    onPointerCancel: () => void;
-    onKeyDown: (e: KeyboardEvent) => void;
-  };
+  grip: GripProps;
 }
 
 function SectionRow(props: SectionRowProps) {
@@ -230,15 +178,7 @@ function SectionRow(props: SectionRowProps) {
         (current || dragging) && 'bg-accent-subtle hover:bg-accent-subtle',
       )}
     >
-      <button
-        type="button"
-        aria-label={t.sort(name)}
-        title={t.sortHint}
-        className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center text-muted active:cursor-grabbing pointer-coarse:w-11"
-        {...grip}
-      >
-        <GripVertical size={16} aria-hidden />
-      </button>
+      <Grip name={name} {...grip} />
       <button
         type="button"
         disabled={disabled}
