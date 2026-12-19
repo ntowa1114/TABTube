@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PlayerHost } from '@/components/player/PlayerHost';
+import { VideoDialogs } from '@/components/videos/VideoDialogs';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { normalizePath } from '@/lib/nav';
@@ -37,6 +38,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {copy.nav.skip}
       </a>
       <TabMemory />
+      {/* ログインの戻り先では出さない。元の画面に戻ってから、続きを開く */}
+      {!path.startsWith('/auth') && <VideoDialogs />}
       {watch ? <PlayerHeader /> : <AppHeader pathname={pathname} />}
       <div className="flex">
         {watch ? <PlayerSidebar pathname={pathname} /> : normal && <Sidebar pathname={pathname} />}

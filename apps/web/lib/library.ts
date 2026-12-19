@@ -61,8 +61,66 @@ export function buildLibrary(catalog: Catalog): Library {
       norm: v.n,
     });
   }
-  videos.sort(byNew);
-  return { videos, videoById: new Map(videos.map((v) => [v.youtubeId, v])), artistById };
+  return index(videos, artistById);
+}
+
+const index = (videos: LibraryVideo[], artistById: Map<string, LibraryArtist>): Library => ({
+  videos: videos.sort(byNew),
+  videoById: new Map(videos.map((v) => [v.youtubeId, v])),
+  artistById,
+});
+
+const countVideos = (
+  artistById: Map<string, LibraryArtist>,
+  id: string | undefined,
+  by: number,
+) => {
+  const artist = id === undefined ? undefined : artistById.get(id);
+  if (artist) artistById.set(artist.id, { ...artist, videoCount: artist.videoCount + by });
+};
+
+/** 動画を1本取り除いたライブラリを作る */
+export function withoutVideo(library: Library, youtubeId: string): Library {
+  const old = library.videoById.get(youtubeId);
+  if (!old) return library;
+  const artistById = new Map(library.artistById);
+  countVideos(artistById, old.artist.id, -1);
+  return index(
+    library.videos.filter((v) => v !== old),
+    artistById,
+  );
+}
+
+/** 登録・編集した動画を、カタログの更新を待たずに入れたライブラリを作る */
+export function withVideo(
+  library: Library,
+  video: Omit<VideoSummary, 'favoriteCount' | 'durationSec'> & { durationSec: number | null },
+  newArtist: { kana?: string; aliases?: string[] } = {},
+): Library {
+  const { youtubeId, songTitle, artist, instruments, durationSec, status, createdAt } = video;
+  const rest = withoutVideo(library, youtubeId);
+  if (status !== 'active') return rest;
+  const artistById = new Map(rest.artistById);
+  if (!artistById.has(artist.id)) {
+    const { kana, aliases = [] } = newArtist;
+    const norms = [artist.name, kana ?? '', ...aliases].map(normalize).filter(Boolean);
+    artistById.set(artist.id, { ...artist, kana, videoCount: 0, norms });
+  }
+  countVideos(artistById, artist.id, 1);
+  const titleNorm = normalize(songTitle);
+  const added: LibraryVideo = {
+    youtubeId,
+    songTitle,
+    artist,
+    instruments,
+    favoriteCount: library.videoById.get(youtubeId)?.favoriteCount ?? 0,
+    durationSec: durationSec ?? undefined,
+    status,
+    createdAt,
+    titleNorm,
+    norm: [titleNorm, ...artistById.get(artist.id)!.norms].join(' '),
+  };
+  return index([...rest.videos, added], artistById);
 }
 
 const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
@@ -157,6 +215,24 @@ export function findArtist(library: Library, q: string): LibraryArtist | null {
     }
   }
   return best?.artist ?? null;
+}
+
+/** 入力の途中の候補。前方一致と、動画の多い人を先に出す */
+export function suggestArtists(library: Library, text: string, limit: number): LibraryArtist[] {
+  const whole = normalize(text);
+  if (whole === '') return [];
+  const starts = (a: LibraryArtist) => a.norms.some((n) => n.startsWith(whole));
+  return [...library.artistById.values()]
+    .filter((a) => a.norms.some((n) => n.includes(whole)))
+    .sort((a, b) => Number(starts(b)) - Number(starts(a)) || b.videoCount - a.videoCount)
+    .slice(0, limit);
+}
+
+/** 名前・読み・別名のどれかが同じアーティスト */
+export function exactArtist(library: Library, text: string): LibraryArtist | null {
+  const whole = normalize(text);
+  if (whole === '') return null;
+  return [...library.artistById.values()].find((a) => a.norms.includes(whole)) ?? null;
 }
 
 export function popularArtists(library: Library, limit: number): LibraryArtist[] {

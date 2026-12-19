@@ -1,7 +1,17 @@
 'use client';
 
 import type { Instrument, VideoSummary } from '@tabtube/shared';
-import { ChevronDown, Ellipsis, ExternalLink, Flag, Heart, Keyboard, ListPlus } from 'lucide-react';
+import {
+  ChevronDown,
+  Ellipsis,
+  ExternalLink,
+  Flag,
+  Heart,
+  Keyboard,
+  ListPlus,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
@@ -23,6 +33,9 @@ interface InfoCardProps {
   isFavorite: boolean;
   actions: VideoCardActions;
   onInstrument: (instrument: Instrument) => void;
+  /** 登録者と管理者は編集、それ以外は楽器の追加。まだわからなければ出さない */
+  manage: 'edit' | 'instruments' | null;
+  onManage: (type: 'edit' | 'instruments') => void;
 }
 
 export function InfoCard({
@@ -32,6 +45,8 @@ export function InfoCard({
   isFavorite,
   actions,
   onInstrument,
+  manage,
+  onManage,
 }: InfoCardProps) {
   const instrumentRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -123,6 +138,16 @@ export function InfoCard({
           anchorRef={menuRef}
           onClose={() => setOpen(null)}
           items={[
+            ...(manage
+              ? [
+                  {
+                    id: 'manage',
+                    label: manage === 'edit' ? copy.video.edit : copy.video.addInstrument,
+                    icon: manage === 'edit' ? Pencil : Plus,
+                    onSelect: () => onManage(manage),
+                  },
+                ]
+              : []),
             {
               id: 'report',
               label: copy.video.report,

@@ -2,11 +2,15 @@ import { normalize, type Catalog, type Instrument } from '@tabtube/shared';
 import { describe, expect, it } from 'vitest';
 import {
   buildLibrary,
+  exactArtist,
   findArtist,
   instrumentToOpen,
   pickHighlights,
   popularArtists,
   searchVideos,
+  suggestArtists,
+  withoutVideo,
+  withVideo,
   type SearchOptions,
 } from '@/lib/library';
 
@@ -90,5 +94,39 @@ describe('pickHighlights', () => {
     expect(instrumentToOpen('all', v4)).toBeUndefined();
     expect(instrumentToOpen('others', v4)).toBe('drums');
     expect(instrumentToOpen('bass', v4)).toBe('bass');
+  });
+});
+
+describe('登録・編集の反映', () => {
+  const dto = {
+    youtubeId: 'v9',
+    songTitle: '新曲',
+    artist: { id: 'n', name: 'ニュー' },
+    instruments: ['bass' as const],
+    status: 'active' as const,
+    durationSec: 200,
+    createdAt: '2026-07-01T00:00:00Z',
+  };
+  it('新しい動画とアーティストを、読みでも探せる', () => {
+    const next = withVideo(library, dto, { kana: 'しんじん' });
+    expect(next.videos[0]?.youtubeId).toBe('v9');
+    expect(searchVideos(next, { q: 'シンジン' }).map((v) => v.youtubeId)).toEqual(['v9']);
+    expect(next.artistById.get('n')?.videoCount).toBe(1);
+    expect(library.videoById.has('v9')).toBe(false);
+  });
+  it('編集ではアーティストの本数とお気に入り数を保ち、非表示なら外す', () => {
+    const edited = { ...dto, youtubeId: 'v4', artist: { id: 'w', name: 'WANIMA' } };
+    const next = withVideo(library, edited);
+    expect(next.videoById.get('v4')?.favoriteCount).toBe(5);
+    expect(next.artistById.get('w')?.videoCount).toBe(4);
+    expect(next.artistById.get('t')?.videoCount).toBe(1);
+    expect(withVideo(library, { ...edited, status: 'hidden' }).videoById.has('v4')).toBe(false);
+    expect(withoutVideo(library, 'ない')).toBe(library);
+  });
+  it('アーティストの候補と、同じ名前の判定', () => {
+    expect(suggestArtists(library, 'ふぃーと', 8).map((a) => a.id)).toEqual(['t']);
+    expect(suggestArtists(library, 'shank', 8).map((a) => a.id)).toEqual(['s', 'z']);
+    expect(exactArtist(library, 'ワニマ')?.id).toBe('w');
+    expect(exactArtist(library, 'wani')).toBeNull();
   });
 });

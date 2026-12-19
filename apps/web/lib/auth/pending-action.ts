@@ -9,6 +9,7 @@ export type PendingAction =
   | { type: 'saveLoop'; youtubeId: string; a: number; b: number }
   | { type: 'youtubeSearch'; q: string }
   | { type: 'registerVideo'; youtubeId?: string }
+  | { type: 'addInstruments'; youtubeId: string }
   | { type: 'report'; youtubeId: string };
 export type PendingActionType = PendingAction['type'];
 

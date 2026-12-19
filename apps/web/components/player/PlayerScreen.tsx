@@ -1,7 +1,12 @@
 'use client';
 
-import { isInstrument, isYoutubeId, type Instrument, type VideoSummary } from '@tabtube/shared';
-import { useQuery } from '@tanstack/react-query';
+import {
+  INSTRUMENTS,
+  isInstrument,
+  isYoutubeId,
+  type Instrument,
+  type VideoSummary,
+} from '@tabtube/shared';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useAuth, usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
@@ -11,7 +16,6 @@ import { LegalLinks } from '@/components/shell/LegalLinks';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
-import { api, unwrap } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/errors';
 import { copy } from '@/lib/copy';
 import { watchHref } from '@/lib/links';
@@ -26,6 +30,8 @@ import { useLibrary } from '@/lib/use-library';
 import { useLoops } from '@/lib/use-me';
 import { replaceQuery } from '@/lib/use-url';
 import { useVideoActions } from '@/lib/use-video-actions';
+import { useVideoDetail } from '@/lib/use-video-data';
+import { openVideoDialog } from '@/lib/video-dialog';
 import { InfoCard } from './InfoCard';
 import { NothingOpen } from './NothingOpen';
 import { PracticePanel } from './PracticePanel';
@@ -75,30 +81,41 @@ export function PlayerScreen({ active }: { active: boolean }) {
   );
 }
 
-/** ライブラリにまだ載っていない動画（登録した直後など）は、ログイン中なら1本だけ問い合わせる */
+/** ライブラリにまだ載っていない動画（登録した直後など）は、ログイン中なら API の情報で開く */
 function useVideo(youtubeId: string) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const library = useLibrary();
   const found = library.data?.videoById.get(youtubeId);
-  const single = useQuery({
-    queryKey: ['video', youtubeId],
-    queryFn: async (): Promise<VideoSummary> => {
-      const video = await unwrap(api.videos[':youtubeId'].$get({ param: { youtubeId } }));
-      return { ...video, favoriteCount: 0, durationSec: video.durationSec ?? undefined };
-    },
-    enabled: library.isSuccess && !found && status === 'signedIn',
-  });
+  const detail = useVideoDetail(youtubeId, library.isSuccess && status === 'signedIn');
+  const { data } = detail;
+  const single = useMemo<VideoSummary | undefined>(
+    () =>
+      data && data.status !== 'hidden'
+        ? { ...data, favoriteCount: 0, durationSec: data.durationSec ?? undefined }
+        : undefined,
+    [data],
+  );
   const missing =
     library.isSuccess &&
     !found &&
     (status === 'guest' ||
-      (single.error instanceof ApiRequestError && single.error.code === 'not_found'));
-  const error = library.data ? single.error : library.error;
+      data?.status === 'hidden' ||
+      (detail.error instanceof ApiRequestError && detail.error.code === 'not_found'));
+  const error = !library.data ? library.error : found ? null : detail.error;
+  const video = found ?? single;
+  const canEdit = !!user?.isAdmin || data?.isMine === true;
+  const canAdd = status === 'guest' || data !== undefined;
+  const manage: 'edit' | 'instruments' | null = canEdit
+    ? 'edit'
+    : canAdd && video && video.instruments.length < INSTRUMENTS.length
+      ? 'instruments'
+      : null;
   return {
-    video: found ?? single.data,
+    video,
     missing,
+    manage,
     error: missing ? null : error,
-    retry: () => void (library.data ? single.refetch() : library.refetch()),
+    retry: () => void (library.data ? detail.refetch() : library.refetch()),
   };
 }
 
@@ -106,7 +123,7 @@ const card = 'border-border bg-bg lg:rounded-control lg:border';
 
 function Practice({ active, target }: { active: boolean; target: PlayerTarget }) {
   const { youtubeId, playlistId } = target;
-  const { video, missing, error, retry } = useVideo(youtubeId);
+  const { video, missing, manage, error, retry } = useVideo(youtubeId);
   const { favoriteIds, actions } = useVideoActions();
   const { status } = useAuth();
   const requireAuth = useRequireAuth();
@@ -273,6 +290,12 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
         isFavorite={favoriteIds.has(youtubeId)}
         actions={infoActions}
         onInstrument={(i) => replaceQuery({ i })}
+        manage={manage}
+        onManage={(type) => {
+          pauseForLogin();
+          if (type === 'instruments' && !requireAuth({ type: 'addInstruments', youtubeId })) return;
+          openVideoDialog({ type, youtubeId });
+        }}
       />
 
       {/* スマホでは contents にして、操作ボタンを動画と一緒に上へ固定する */}

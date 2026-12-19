@@ -1,11 +1,17 @@
-import { Search } from 'lucide-react';
+'use client';
+
+import { Plus, Search } from 'lucide-react';
 import Link from 'next/link';
+import { useRequireAuth } from '@/components/auth/AuthProvider';
+import { Button } from '@/components/ui/Button';
 import { copy } from '@/lib/copy';
 import { routeOf } from '@/lib/nav';
+import { openVideoDialog } from '@/lib/video-dialog';
 import { Logo } from './Logo';
 import { UserMenu } from './UserMenu';
 
 export function AppHeader({ pathname }: { pathname: string }) {
+  const requireAuth = useRequireAuth();
   const route = routeOf(pathname);
   // トップは画面の中に大きな検索窓があるので出さない（S-00）
   const showSearch = route !== undefined && route.tab !== 'search';
@@ -29,6 +35,18 @@ export function AppHeader({ pathname }: { pathname: string }) {
             <Search size={14} aria-hidden />
             {copy.header.search}
           </Link>
+        )}
+        {route?.tab === 'search' && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Plus}
+            onClick={() => {
+              if (requireAuth({ type: 'registerVideo' })) openVideoDialog({ type: 'register' });
+            }}
+          >
+            {copy.register.title}
+          </Button>
         )}
         <UserMenu />
       </div>
