@@ -59,7 +59,7 @@ pnpm --filter @tabtube/web build   # WebStack が apps/web/out を配置する
 pnpm --filter @tabtube/infra cdk deploy -c stage=dev 'tabtube-dev-*'
 
 # Web の配信元（CloudFront の URL）ができたら、cdk.json の context "webOrigins:{stage}" に足して
-# Cognito のログイン後の戻り先に入れる（dev は https://d240ihcm29k1dn.cloudfront.net）
+# Cognito のログイン後の戻り先に入れる（dev は https://d240ihcm29k1dn.cloudfront.net、prod は https://dcamz6dow4ksc.cloudfront.net）
 ```
 
 デプロイ後、AWS から「Subscription Confirmation」のメールが届くので、リンクを押して購読を有効にします。
