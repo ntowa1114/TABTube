@@ -8,6 +8,8 @@ import { Menu } from '@/components/ui/Menu';
 import { InlineError, Skeleton } from '@/components/ui/States';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
+import { autoplaySetting } from '@/lib/player/autoplay';
+import { useStoredValue } from '@/lib/stored-value';
 import { usePlaylist } from '@/lib/use-playlists';
 import { replaceQuery } from '@/lib/use-url';
 
@@ -32,7 +34,7 @@ export function useSetlist(
       direction === 1
         ? items.slice(index + 1).find((i) => i.video)
         : items.slice(0, Math.max(0, index)).findLast((i) => i.video),
-    /** 曲を移っても自動では再生しない */
+    /** 曲を移っても自動では再生しない（連続再生のときだけ、先に player.playNext を呼ぶ） */
     open: (item: Item) => replaceQuery({ v: item.youtubeId, i: item.instrument, t: null }),
   };
 }
@@ -102,6 +104,7 @@ export function SetlistCard({
           {t.next}
         </Button>
       </div>
+      <AutoplaySwitch />
       {open && (
         <Menu
           label={t.setlist}
@@ -120,5 +123,36 @@ export function SetlistCard({
         />
       )}
     </section>
+  );
+}
+
+function AutoplaySwitch() {
+  const on = useStoredValue(autoplaySetting) === 'on';
+  const t = copy.player;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      title={t.autoplayHint}
+      onClick={() => autoplaySetting.set(on ? 'off' : 'on')}
+      className="flex min-h-9 items-center justify-between gap-3 rounded-control text-left text-body pointer-coarse:min-h-11"
+    >
+      {t.autoplay}
+      <span
+        aria-hidden
+        className={cx(
+          'flex h-6 w-10 shrink-0 items-center rounded-pill p-0.5 transition-colors duration-150',
+          on ? 'bg-action' : 'bg-muted',
+        )}
+      >
+        <span
+          className={cx(
+            'size-5 rounded-pill bg-on-action transition-transform duration-150 ease-standard',
+            on && 'translate-x-4',
+          )}
+        />
+      </span>
+    </button>
   );
 }

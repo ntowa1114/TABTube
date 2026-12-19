@@ -1,5 +1,6 @@
 import { youtubeIdSchema } from '@tabtube/shared';
 import { createStore, useStore, type Store } from '../store';
+import { resumeAt } from '../links';
 import { readItem, writeItem } from '../storage';
 import { clampPoint, resolvePoint, type Point } from './ab-loop';
 import { loadYouTubeApi, YT_STATE, type YouTubeApi, type YouTubePlayer } from './youtube-api';
@@ -86,6 +87,13 @@ export class PlayerController {
   private ended = false;
   private seeking: { target: number; until: number } | null = null;
   private rateCheckAt = 0;
+  private active = false;
+  /** 連続再生で次に開く動画。開いたら、頭から再生を始める */
+  private upNext: string | null = null;
+  /** 連続再生で読み込み、再生が始まるのを待っている */
+  private starting = false;
+  /** 曲が最後まで終わったとき（ループで戻るときは呼ばない） */
+  onEnded: (() => void) | null = null;
 
   constructor(private readonly loadApi: () => Promise<YouTubeApi> = loadYouTubeApi) {}
 
@@ -106,19 +114,29 @@ export class PlayerController {
     this.persist();
     const saved = readSaved(youtubeId);
     const { position = options.start ?? 0, ...rest } = saved ?? {};
+    this.starting = this.upNext === youtubeId;
+    this.upNext = null;
     this.store.set({
       ...INITIAL,
       ...rest,
       youtubeId,
       status: 'loading',
       duration: options.duration ?? 0,
-      currentTime: position,
+      // 最後まで聴いた曲に戻ったときは、頭から。連続再生では、前に残したループも止めて通しで流す
+      currentTime: this.starting ? 0 : resumeAt(position, options.duration),
+      ...(this.starting && { loop: false }),
     });
     if (this.ytReady) this.cue();
     else void this.create();
   }
 
+  /** 次に open する動画を、連続再生として頭から再生する */
+  playNext(youtubeId: string): void {
+    this.upNext = youtubeId;
+  }
+
   close(): void {
+    this.upNext = null;
     this.persist();
     this.destroy();
     this.store.set(INITIAL);
@@ -132,6 +150,7 @@ export class PlayerController {
 
   /** プレイヤーの画面を出しているか。隠すときは一時停止する（見えないまま再生しない） */
   setActive(active: boolean): void {
+    this.active = active;
     clearInterval(this.timer);
     if (active) this.timer = setInterval(() => this.tick(), TICK_MS);
     else {
@@ -152,7 +171,7 @@ export class PlayerController {
   }
 
   pause(): void {
-    if (this.usable() && !this.cold) this.yt!.pauseVideo();
+    if (this.usable() && (!this.cold || this.starting)) this.yt!.pauseVideo();
   }
 
   toggle(): void {
@@ -362,6 +381,7 @@ export class PlayerController {
 
   private destroy(): void {
     this.generation += 1;
+    this.starting = false;
     this.ytReady = false;
     try {
       this.yt?.destroy();
@@ -376,7 +396,12 @@ export class PlayerController {
     const { youtubeId, currentTime } = this.state;
     if (!youtubeId) return;
     this.prepare();
-    this.yt!.cueVideoById({ videoId: youtubeId, startSeconds: currentTime });
+    const options = { videoId: youtubeId, startSeconds: currentTime };
+    if (this.starting && this.active) this.yt!.loadVideoById(options);
+    else {
+      this.starting = false;
+      this.yt!.cueVideoById(options);
+    }
   }
 
   private prepare(): void {
@@ -391,6 +416,7 @@ export class PlayerController {
     if (code === YT_STATE.buffering || this.state.status !== 'ready') return;
     const { loop, a, rate } = this.state;
     if (code === YT_STATE.playing) {
+      this.starting = false;
       if (this.cold) {
         this.cold = false;
         if (this.yt!.getPlaybackRate() !== rate) this.yt!.setPlaybackRate(rate);
@@ -401,6 +427,8 @@ export class PlayerController {
       }
       this.ended = false;
       this.store.set({ playing: true });
+      // 次の曲を読み込む間に、別の画面へ移ったときなど。見えないまま再生しない
+      if (!this.active) this.pause();
       return;
     }
     this.ended = code === YT_STATE.ended;
@@ -411,7 +439,11 @@ export class PlayerController {
       return;
     }
     this.store.set({ playing: false });
-    if (code === YT_STATE.paused) this.persist();
+    if (code === YT_STATE.paused) {
+      this.starting = false;
+      this.persist();
+    }
+    if (this.ended) this.onEnded?.();
   }
 
   private tick(): void {

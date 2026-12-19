@@ -383,6 +383,8 @@ export const copy = {
     setlist: '曲の一覧',
     prev: '前の曲',
     next: '次の曲',
+    autoplay: '連続再生',
+    autoplayHint: '曲が終わったら、次の曲へ進んで再生する',
     emptyTitle: '練習する動画を選んでください',
     emptyBody: '検索で曲を探すか、最近の動画を開けます。',
     open: '開く',
