@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 TABTube — YouTube上のギター/ベースTAB譜動画を検索・再生・管理するアプリ。本番: https://tab-tube.vercel.app/ （Vercel）
 
-**実際に動いているアプリは `client/`（Next.js）だけ。** クライアントは同一オリジンの `/api/*` Route Handler を叩く。旧構成の Express（`server/`）は削除し、取り込みスクリプトだけ `scripts/legacy/` に移した。
+**旧アプリ `client/` は 2026-12-19 に停止し、終了のお知らせだけを残している。新アプリは `apps/` にある。この下の `client/` の説明は停止前の記録。** クライアントは同一オリジンの `/api/*` Route Handler を叩く。旧構成の Express（`server/`）は削除し、取り込みスクリプトだけ `scripts/legacy/` に移した。
 
 ## Commands
 
