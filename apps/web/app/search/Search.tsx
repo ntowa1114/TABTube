@@ -27,6 +27,7 @@ import { addRecentSearch, useRecentSearches } from '@/lib/recent-searches';
 import { useLibrary } from '@/lib/use-library';
 import { replaceQuery, useFilterParam } from '@/lib/use-url';
 import { useVideoActions } from '@/lib/use-video-actions';
+import { UrlRegister, YouTubeSearch } from './YouTubeSearch';
 
 /** 入力が落ち着いてから URL に書く（1文字ごとに書くと、Safari の回数制限に当たる） */
 const URL_DELAY_MS = 300;
@@ -55,7 +56,7 @@ function useQueryText(): [string, (value: string) => void] {
   return [text, setText];
 }
 
-/** S-02 検索。YouTube から探す枠と URL からの登録は P5-5 で足す */
+/** S-02 検索 */
 export function Search() {
   const params = useSearchParams();
   const [text, setText] = useQueryText();
@@ -72,14 +73,10 @@ export function Search() {
 
   const pastedId = q.includes('/') ? extractYoutubeId(q) : null;
   const results = useMemo(() => {
-    if (!library || !browsing) return undefined;
-    if (pastedId) {
-      const video = library.videoById.get(pastedId);
-      return video ? [video] : [];
-    }
+    if (!library || !browsing || pastedId) return undefined;
     return searchVideos(library, { q, filter, sort });
   }, [library, browsing, pastedId, q, filter, sort]);
-  const artist = library && q && !pastedId ? findArtist(library, q) : null;
+  const artist = library && q ? findArtist(library, q) : null;
 
   useEffect(() => {
     // スマホでは、開いた途端にキーボードが出ると候補が隠れる
@@ -104,6 +101,8 @@ export function Search() {
 
       {error && !library ? (
         <LoadError error={error} onRetry={() => void refetch()} />
+      ) : pastedId ? (
+        <UrlRegister youtubeId={pastedId} library={library} />
       ) : !browsing ? (
         <BeforeSearch library={library} onPick={setText} />
       ) : (
@@ -140,8 +139,8 @@ export function Search() {
               </div>
             </SectionHeader>
             {results?.length === 0 ? (
-              <EmptyState title={pastedId ? copy.library.urlNotFound : copy.library.noResults}>
-                {pastedId ? null : copy.library.noResultsHint}
+              <EmptyState title={copy.library.noResults}>
+                {q ? copy.library.noResultsHint : copy.library.noFilteredHint}
               </EmptyState>
             ) : (
               <PagedVideos
@@ -153,6 +152,10 @@ export function Search() {
               />
             )}
           </section>
+          {/* 先に出すと、あとから一覧が割り込んで位置がずれる */}
+          {q !== '' && results && (
+            <YouTubeSearch q={q} library={library} emphasized={results.length === 0} />
+          )}
         </>
       )}
     </div>

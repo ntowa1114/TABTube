@@ -7,7 +7,7 @@ import { GoogleLoginButton } from '@/components/auth/GoogleLoginButton';
 import { InstrumentFilter } from '@/components/InstrumentFilter';
 import { LoadError } from '@/components/LoadError';
 import { LegalLinks } from '@/components/shell/LegalLinks';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { VideoSection } from '@/components/VideoSection';
 import { copy } from '@/lib/copy';
@@ -20,6 +20,7 @@ import { useLibrary } from '@/lib/use-library';
 import { useHistory } from '@/lib/use-me';
 import { useIsDesktop } from '@/lib/use-url';
 import { useVideoActions } from '@/lib/use-video-actions';
+import { openVideoDialog } from '@/lib/video-dialog';
 import { IntroVideo } from './IntroVideo';
 
 // このタブで最初に開いたのがトップかどうか。ロゴを押して来たときは、ホームへ移さない
@@ -142,6 +143,9 @@ function SignedInLinks() {
       <ButtonLink href="/search/" variant="secondary">
         {copy.library.findSongs}
       </ButtonLink>
+      <Button variant="secondary" onClick={() => openVideoDialog({ type: 'register' })}>
+        {copy.register.titleLong}
+      </Button>
       <ButtonLink href="/me/?tab=playlists" variant="secondary">
         {copy.titles.playlist}
       </ButtonLink>
