@@ -52,7 +52,8 @@ export class YouTubeApiError extends Error {
   }
 }
 
-export type UnavailableReason = 'not_found' | 'private' | 'not_embeddable' | 'live' | 'made_for_kids';
+export type UnavailableReason =
+  'not_found' | 'private' | 'not_embeddable' | 'live' | 'made_for_kids';
 
 export const UNAVAILABLE_MESSAGES: Record<UnavailableReason, string> = {
   not_embeddable: 'この動画は埋め込みが許可されていないため登録できません',
