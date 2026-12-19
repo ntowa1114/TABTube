@@ -1,0 +1,17 @@
+{
+  "name": "@tabtube/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ブラウザでの通しの確認（Playwright）",
+  "scripts": {
+    "build:web": "NEXT_PUBLIC_USER_POOL_ID=ap-northeast-1_e2etest NEXT_PUBLIC_USER_POOL_CLIENT_ID=e2e-client NEXT_PUBLIC_AUTH_DOMAIN=auth.e2e.invalid pnpm --filter @tabtube/web build",
+    "flows": "playwright test --project=pc --project=phone",
+    "smoke": "playwright test --project=smoke",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tabtube/shared": "workspace:*"
+  }
+}

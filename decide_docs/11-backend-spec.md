@@ -212,7 +212,7 @@ interface Catalog {
 | --- | --- | --- |
 | `packages/shared` | Vitest | normalize、parseTitle（既存スクリプトの形式を網羅）、formatTime/parseTime、zod スキーマ |
 | `apps/api` | Vitest ＋ DynamoDB Local（Docker）または `aws-sdk-client-mock` | 各ルートの正常系・権限（他人のデータに触れない、管理者以外は404）・上限 |
-| `apps/web` | Vitest（フック）＋ Playwright | 検索 → プレイヤー → A-Bループ、未ログインで保存 → M-10、登録シート |
+| `apps/web` | Vitest（フック）＋ Playwright | 検索 → プレイヤー → A-Bループ、未ログインで保存 → M-10、登録シート。`apps/e2e` にある。PR では偽の API と YouTube で、デプロイ後は実際の dev を未ログインで確かめる |
 | `infra` | `cdk synth` ＋ スナップショットテスト | 意図しないリソース変更の検知 |
 
 GitHub Actions：
