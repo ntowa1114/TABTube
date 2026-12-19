@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import type { PendingAction } from '@/lib/auth/pending-action';
 import { copy, loginTitles } from '@/lib/copy';
 import { GoogleLoginButton } from './GoogleLoginButton';
+import { LoginConsent } from './LoginConsent';
 
 function ErrorText({ message }: { message: string | null }) {
   return message ? (
@@ -40,6 +41,7 @@ export function LoginDialog({
       }
     >
       <p className="text-body">{copy.login.body}</p>
+      <LoginConsent className="mt-3" />
       <ErrorText message={error} />
     </Dialog>
   );

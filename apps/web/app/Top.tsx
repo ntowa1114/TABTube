@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { GoogleLoginButton } from '@/components/auth/GoogleLoginButton';
+import { LoginConsent } from '@/components/auth/LoginConsent';
 import { InstrumentFilter } from '@/components/InstrumentFilter';
 import { LoadError } from '@/components/LoadError';
 import { LegalLinks } from '@/components/shell/LegalLinks';
@@ -121,6 +122,7 @@ function LoginInvite() {
     <section className="mt-8 flex flex-col items-center gap-3 rounded-control border border-border bg-surface p-5 text-center">
       <p className="text-item font-bold">{copy.top.loginNote}</p>
       <GoogleLoginButton onLogin={() => signIn({ returnTo: '/home/' })} onError={setError} />
+      <LoginConsent />
       {error && (
         <p role="alert" className="text-body text-danger">
           {error}
