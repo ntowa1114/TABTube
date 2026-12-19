@@ -1,0 +1,238 @@
+/* 色・文字・動きの定義。管理画面（apps/admin）でも読み込む */
+
+/*
+ * <html data-theme> は必ず付く（lib/theme.ts のスクリプトが、描画の前に設定か端末の値で決める）。
+ * だから prefers-color-scheme の分岐はここに書かない。
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* 横向きのスマホ。プレイヤーで左右に並べる */
+@custom-variant phone-landscape (@media (max-width: 1023px) and (max-height: 540px) and (orientation: landscape));
+/* 縦長の画面。動画の下に操作バーを固定しても、一覧を見る余地がある */
+@custom-variant tall (@media (max-width: 1023px) and (min-height: 640px) and (orientation: portrait));
+
+/* ---- ライト（初期値） ---- */
+:root {
+  --tt-bg: #ffffff; /* 背景・カード */
+  --tt-surface: #f6f8fa; /* ヘッダー・選択面・補助面 */
+  --tt-border: #d1d9e0; /* 区切り線・入力枠 */
+  --tt-fg: #1f2328; /* 本文 */
+  --tt-muted: #59636e; /* 補助情報・線画アイコン */
+  --tt-accent: #0969da; /* リンク・フォーカス・選択の枠 */
+  --tt-accent-subtle: #eaf3ff; /* 選択・ループ範囲の面 */
+  --tt-action: #1c8138; /* 主要操作（白文字） */
+  --tt-action-hover: #197632;
+  --tt-on-action: #ffffff;
+  --tt-tab-line: #fd8c73; /* タブ選択の下線 */
+  --tt-danger: #b4232a; /* 削除・失敗 */
+  --tt-video-bg: #212327; /* 動画エリアの読み込み前の背景 */
+
+  --tt-guitar-bg: #eaf3ff;
+  --tt-guitar-fg: #0756aa;
+  --tt-bass-bg: #f3eeff;
+  --tt-bass-fg: #6941a5;
+  --tt-drums-bg: #fff1de;
+  --tt-drums-fg: #873d0c;
+  --tt-keys-bg: #dcf8ed;
+  --tt-keys-fg: #00634e;
+  --tt-other-bg: #f6f8fa;
+  --tt-other-fg: #59636e;
+
+  /* 保存した区間の色分け。選択の青（accent）と紛れない色にする */
+  --tt-section-1: #b45309;
+  --tt-section-2: #8250df;
+  --tt-section-3: #0f766e;
+  --tt-section-4: #bf3989;
+  --tt-section-5: #4d7c0f;
+
+  --tt-shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.14);
+  --tt-success: #1c8138; /* 成功のアイコン */
+  color-scheme: light;
+}
+
+/* ---- ダーク ---- */
+[data-theme='dark'] {
+  --tt-bg: #0d1117;
+  --tt-surface: #161b22;
+  --tt-border: #3d444d;
+  --tt-fg: #f0f6fc;
+  --tt-muted: #a3aebc;
+  --tt-accent: #58a6ff;
+  --tt-accent-subtle: #182d46;
+  --tt-action: #1c8138;
+  --tt-action-hover: #238a40;
+  --tt-on-action: #ffffff;
+  --tt-tab-line: #fd8c73;
+  --tt-danger: #ff9b98;
+  --tt-video-bg: #010409;
+  --tt-guitar-bg: #182d46;
+  --tt-guitar-fg: #8cc4ff;
+  --tt-bass-bg: #2a2140;
+  --tt-bass-fg: #d8b9ff;
+  --tt-drums-bg: #382413;
+  --tt-drums-fg: #ffc494;
+  --tt-keys-bg: #18352d;
+  --tt-keys-fg: #8ce1c6;
+  --tt-other-bg: #161b22;
+  --tt-other-fg: #a3aebc;
+  --tt-section-1: #f0a35e;
+  --tt-section-2: #be9bff;
+  --tt-section-3: #4fd1c5;
+  --tt-section-4: #f58ac6;
+  --tt-section-5: #a8d65c;
+  --tt-shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
+  --tt-success: #3fb950;
+  color-scheme: dark;
+}
+
+/* ---- Tailwind のユーティリティ名に対応づける ---- */
+@theme inline {
+  --color-bg: var(--tt-bg);
+  --color-surface: var(--tt-surface);
+  --color-border: var(--tt-border);
+  --color-fg: var(--tt-fg);
+  --color-muted: var(--tt-muted);
+  --color-accent: var(--tt-accent);
+  --color-accent-subtle: var(--tt-accent-subtle);
+  --color-action: var(--tt-action);
+  --color-action-hover: var(--tt-action-hover);
+  --color-on-action: var(--tt-on-action);
+  --color-tab-line: var(--tt-tab-line);
+  --color-danger: var(--tt-danger);
+  --color-success: var(--tt-success);
+  --color-video-bg: var(--tt-video-bg);
+  --color-guitar-bg: var(--tt-guitar-bg);
+  --color-guitar-fg: var(--tt-guitar-fg);
+  --color-bass-bg: var(--tt-bass-bg);
+  --color-bass-fg: var(--tt-bass-fg);
+  --color-drums-bg: var(--tt-drums-bg);
+  --color-drums-fg: var(--tt-drums-fg);
+  --color-keys-bg: var(--tt-keys-bg);
+  --color-keys-fg: var(--tt-keys-fg);
+  --color-other-bg: var(--tt-other-bg);
+  --color-other-fg: var(--tt-other-fg);
+  --shadow-overlay: var(--tt-shadow-overlay);
+}
+
+@theme {
+  --font-sans:
+    'Noto Sans JP Variable', 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 文字サイズ（行送りは本文1.5） */
+  --text-meta: 12px;
+  --text-meta--line-height: 1.5;
+  --text-body: 14px;
+  --text-body--line-height: 1.5;
+  --text-item: 16px;
+  --text-item--line-height: 1.45; /* カードの曲名・項目名 */
+  --text-section: 18px;
+  --text-section--line-height: 1.4; /* 「新着」などの節見出し */
+  --text-title: 24px;
+  --text-title--line-height: 1.35; /* 画面見出し・プレイヤーの曲名 */
+  --text-time: 26px;
+  --text-time--line-height: 1.2; /* 時刻（パネル内） */
+  --text-time-lg: 32px;
+  --text-time-lg--line-height: 1.1; /* プレイヤー操作バーの現在時刻 */
+  --text-hero: 48px;
+  --text-hero--line-height: 1.3; /* トップのキャッチコピー（スマホ32px） */
+
+  /* 余白は 4px 単位（Tailwind の spacing 既定 0.25rem=4px をそのまま使う） */
+
+  --radius-control: 6px; /* ボタン・入力・カード */
+  --radius-pill: 999px; /* フィルターのチップ・バッジ・トグル */
+
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --breakpoint-lg: 64rem; /* 1024px。px で書くと、rem の sm・md より前に並んで負ける */
+}
+
+html {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+} /* 時刻は必ず桁をそろえる */
+
+/* ---- 動き ---- */
+@keyframes tt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes tt-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes tt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.tt-dialog {
+  animation: tt-sheet 200ms var(--ease-standard);
+}
+.tt-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+  animation: tt-fade 200ms var(--ease-standard);
+}
+@media (min-width: 1024px) {
+  .tt-dialog {
+    animation-name: tt-rise;
+  }
+}
+@keyframes tt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes tt-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.tt-popover {
+  animation: tt-pop 150ms var(--ease-standard);
+}
+.tt-toast {
+  animation: tt-rise 200ms var(--ease-standard);
+}
+.tt-skeleton {
+  animation: tt-pulse 1.5s ease-in-out infinite;
+}
+/* モーダルの後ろをスクロールさせない */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* 動きを減らす：端末の設定か、アプリの設定「常に減らす」 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+[data-motion='reduce'],
+[data-motion='reduce'] *,
+[data-motion='reduce'] ::before,
+[data-motion='reduce'] ::after,
+[data-motion='reduce'] ::backdrop {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* フォーカスの輪は全操作要素で共通にする */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

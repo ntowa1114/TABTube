@@ -184,6 +184,7 @@ export async function listOpenReports(deps: Deps) {
           ? {
               songTitle: video.songTitle,
               artist: { id: video.artistId, name: artist?.name ?? '' },
+              instruments: video.instruments,
               status: video.status,
             }
           : null,

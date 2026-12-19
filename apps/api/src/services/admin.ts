@@ -107,6 +107,29 @@ export async function deleteVideo(deps: Deps, youtubeId: string) {
 
 // ---- アーティスト -------------------------------------------------------------
 
+/** 全員分。件数は、非表示や再生不可の動画も含む */
+export async function listArtists(deps: Deps) {
+  const rows = await scanAll<ArtistItem | VideoItem>(
+    deps,
+    '(begins_with(PK, :artist) OR begins_with(PK, :video)) AND SK = :meta',
+    { ':artist': 'ARTIST#', ':video': 'VIDEO#', ':meta': 'META' },
+  );
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if ('youtubeId' in row) counts.set(row.artistId, (counts.get(row.artistId) ?? 0) + 1);
+  }
+  return rows
+    .filter((row): row is ArtistItem => !('youtubeId' in row))
+    .map((a) => ({
+      id: a.artistId,
+      name: a.name,
+      kana: a.kana ?? '',
+      aliases: a.aliases ?? [],
+      videoCount: counts.get(a.artistId) ?? 0,
+    }))
+    .sort((a, b) => b.videoCount - a.videoCount || a.name.localeCompare(b.name, 'ja'));
+}
+
 /** 名前・読み・別名の変更。名前の索引も付け替える */
 export async function updateArtist(deps: Deps, artistId: string, input: UpdateArtistInput) {
   const current = await getArtistItem(deps, artistId);

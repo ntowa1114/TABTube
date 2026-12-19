@@ -29,6 +29,9 @@ export interface WebStackProps extends StackProps {
   authDomain: string;
   /** apps/web の書き出し先。存在しなければ Web のファイルは配置しない（synth のテスト用） */
   webOutDir?: string;
+  /** 管理画面を置くパス（前後の / なし）。公開リポジトリには書かない。なければ配置しない */
+  adminPath?: string;
+  adminOutDir?: string;
 }
 
 /**
@@ -190,6 +193,10 @@ function handler(event) {
     );
 
     // Web のファイル：_next/static は1年（ファイル名にハッシュ入り）、それ以外は60秒
+    const { adminPath } = props;
+    if (adminPath !== undefined && !/^[a-z0-9][a-z0-9-]{15,63}$/.test(adminPath)) {
+      throw new Error('管理画面のパスは、英小文字・数字・ハイフンの16〜64文字にしてください');
+    }
     const outDir = props.webOutDir ?? path.join(repoRoot, 'apps/web/out');
     if (fs.existsSync(outDir)) {
       // 1. 全ファイルを60秒で置く（古いファイルは消す）→ 2. _next/static だけ1年で上書きする
@@ -197,8 +204,24 @@ function handler(event) {
         sources: [s3deploy.Source.asset(outDir)],
         destinationBucket: siteBucket,
         cacheControl: [s3deploy.CacheControl.fromString('public, max-age=60')],
+        // 古いファイルを消すときに、管理画面を巻き込まない
+        exclude: adminPath ? [`${adminPath}/*`] : undefined,
         memoryLimit: 512,
       });
+      const adminDir = props.adminOutDir ?? path.join(repoRoot, 'apps/admin/dist');
+      if (adminPath && fs.existsSync(adminDir)) {
+        new s3deploy.BucketDeployment(this, 'DeployAdmin', {
+          sources: [s3deploy.Source.asset(adminDir)],
+          destinationBucket: siteBucket,
+          destinationKeyPrefix: `${adminPath}/`,
+          cacheControl: [s3deploy.CacheControl.fromString('public, max-age=60')],
+          memoryLimit: 512,
+        }).node.addDependency(pages);
+      } else {
+        Annotations.of(this).addWarning(
+          '管理画面を配置しません（TABTUBE_ADMIN_PATH か apps/admin/dist がありません）',
+        );
+      }
       const staticDir = path.join(outDir, '_next/static');
       if (fs.existsSync(staticDir)) {
         new s3deploy.BucketDeployment(this, 'DeployStaticAssets', {

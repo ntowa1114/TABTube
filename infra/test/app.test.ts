@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../lib/app';
@@ -306,4 +307,33 @@ describe('ApiStack の認証が任意のルート', () => {
       });
     },
   );
+});
+
+describe('管理画面の配置', () => {
+  const build = (adminPath: string) => {
+    const dir = fileURLToPath(new URL('.', import.meta.url));
+    const app = buildApp({
+      context: { githubRepo: REPO },
+      alertEmail: undefined,
+      webOutDir: dir,
+      adminOutDir: dir,
+      adminPath,
+    });
+    return Template.fromJSON(app.synth().getStackByName('tabtube-dev-web').template as object);
+  };
+
+  it('指定したパスに置き、Web の古いファイルの削除に巻き込まれない', () => {
+    const t = build('test-path-0123456789');
+    t.hasResourceProperties('Custom::CDKBucketDeployment', {
+      DestinationBucketKeyPrefix: 'test-path-0123456789/',
+    });
+    t.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Exclude: ['test-path-0123456789/*'],
+    });
+  });
+
+  it('短いパスや、ほかのパスとぶつかる書き方は受け付けない', () => {
+    expect(() => build('admin')).toThrow('管理画面のパス');
+    expect(() => build('api/aaaaaaaaaaaaaaaaaaaa')).toThrow('管理画面のパス');
+  });
 });

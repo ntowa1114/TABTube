@@ -34,7 +34,7 @@ export default tseslint.config(
   },
   {
     ...reactHooks.configs.flat.recommended,
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['apps/{web,admin}/**/*.{ts,tsx}'],
   },
   prettier,
 );
