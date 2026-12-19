@@ -19,6 +19,8 @@ test('ログインを押すと、Google のログインへ進む', async ({ page
   await page.goto('/me/');
   await page.getByRole('main').getByRole('button', { name: 'Googleでログイン' }).click();
   await page.waitForURL(/^https:\/\/accounts\.google\.com\//);
+  // 戻り先が Google に登録されていないと、同じドメインのエラー画面になる
+  await expect(page.getByRole('main').getByRole('textbox')).toBeVisible();
 });
 
 test('規約類を開ける', async ({ page }) => {
