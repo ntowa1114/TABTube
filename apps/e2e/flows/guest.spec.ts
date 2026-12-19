@@ -30,6 +30,49 @@ test('A点とB点の間を繰り返す', async ({ page }) => {
   expect(seeks[0]).toBeLessThan(2.5);
 });
 
+test('連続再生をオンにすると、曲が終わったら次の曲を再生する', async ({ page, api }) => {
+  const list = '01ARZ3NDEKTSV4RRFFQ69G5FPL';
+  const song = (youtubeId: string, songTitle: string, pos: string) => ({
+    itemId: `item-${youtubeId}`,
+    youtubeId,
+    instrument: 'bass',
+    pos,
+    video: { songTitle, artist: { id: 'a', name: 'WANIMA' }, durationSec: 120 },
+  });
+  api.on(`GET /playlists/${list}`, () => ({
+    id: list,
+    name: 'セトリ',
+    visibility: 'link',
+    isOwner: false,
+    updatedAt: '2026-01-01T00:00:00Z',
+    items: [song(VIDEO, 'ともに', 'a'), song('e2evideo002', 'やってみよう', 'b')],
+  }));
+  const fake = (run: string) =>
+    page.evaluate((code) => new Function('yt', code)(Reflect.get(window, 'fakeYouTube')), run);
+  const play = page.getByRole('button', { name: '再生', exact: true });
+
+  // はじめはオフ。曲が終わっても、そのまま止まる
+  await page.goto(`/watch/?v=${VIDEO}&i=bass&list=${list}`);
+  const autoplay = page.getByRole('switch', { name: '連続再生' });
+  await expect(autoplay).toHaveAttribute('aria-checked', 'false');
+  await play.click();
+  await fake('yt.end()');
+  await expect(play).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(VIDEO));
+
+  await autoplay.click();
+  await play.click();
+  await fake('yt.end()');
+  await expect(page).toHaveURL(/v=e2evideo002/);
+  await expect(page.locator('iframe')).toHaveAttribute('data-video-id', 'e2evideo002');
+  await expect(page.getByRole('button', { name: '一時停止', exact: true })).toBeVisible();
+
+  // 最後の曲では止まる
+  await fake('yt.end()');
+  await expect(play).toBeVisible();
+  await expect(page).toHaveURL(/v=e2evideo002/);
+});
+
 test('ログインせずに保存すると、ログインを案内する', async ({ page, api }) => {
   await addFavorite(page);
   const dialog = page.getByRole('dialog');

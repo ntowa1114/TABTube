@@ -8,7 +8,7 @@ import {
   type VideoSummary,
 } from '@tabtube/shared';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useAuth, usePendingAction, useRequireAuth } from '@/components/auth/AuthProvider';
 import { DocumentTitle } from '@/components/DocumentTitle';
 import { LoadError } from '@/components/LoadError';
@@ -22,6 +22,7 @@ import { watchHref } from '@/lib/links';
 import { player, usePlayer } from '@/lib/player/controller';
 import type { VideoCardActions } from '@/components/VideoCard';
 import type { Point } from '@/lib/player/ab-loop';
+import { autoplaySetting, isMostlyVisible } from '@/lib/player/autoplay';
 import { draftOf } from '@/lib/player/draft';
 import { matchShortcut, type ShortcutAction } from '@/lib/player/shortcuts';
 import { playerUi, usePlayerUi, type PlayerTarget } from '@/lib/player/ui';
@@ -215,6 +216,21 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
     if (next) setlist.open(next);
   };
 
+  const videoRef = useRef<HTMLDivElement>(null);
+  const onEnded = useEffectEvent(() => {
+    const next = setlist.neighbor(1);
+    if (!playlistId || !next || setlist.index < 0 || autoplaySetting.get() === 'off') return;
+    if (!active || !isMostlyVisible(videoRef.current)) return;
+    player.playNext(next.youtubeId);
+    setlist.open(next);
+  });
+  useEffect(() => {
+    player.onEnded = () => onEnded();
+    return () => {
+      player.onEnded = null;
+    };
+  }, []);
+
   const run = (action: ShortcutAction) => {
     switch (action.type) {
       case 'toggle':
@@ -300,7 +316,10 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
 
       {/* スマホでは contents にして、操作ボタンを動画と一緒に上へ固定する */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
-        <div className="sticky top-0 z-10 order-1 bg-video-bg phone-landscape:row-[1/span_5] phone-landscape:self-start lg:static lg:order-none lg:bg-transparent">
+        <div
+          ref={videoRef}
+          className="sticky top-0 z-10 order-1 bg-video-bg phone-landscape:row-[1/span_5] phone-landscape:self-start lg:static lg:order-none lg:bg-transparent"
+        >
           <VideoArea
             youtubeId={youtubeId}
             onReport={() => {

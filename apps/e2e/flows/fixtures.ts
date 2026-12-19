@@ -57,6 +57,8 @@ const FAKE_YOUTUBE = `(() => {
     pauseVideo() { this.hold(); this.at = null; this.emit(2); }
     seekTo(s) { this.seeks.push(s); this.time = s; this.at = this.at && Date.now(); }
     cueVideoById(v) { this.frame.dataset.videoId = v.videoId; this.time = v.startSeconds || 0; this.at = null; this.emit(5); }
+    loadVideoById(v) { this.cueVideoById(v); this.at = Date.now(); this.emit(1); }
+    end() { this.time = 120; this.at = null; this.emit(0); }
     getDuration() { return 120; }
     getPlaybackRate() { return this.rate; }
     setPlaybackRate(r) { this.hold(); this.rate = r; this.o.events.onPlaybackRateChange({ data: r }); }
