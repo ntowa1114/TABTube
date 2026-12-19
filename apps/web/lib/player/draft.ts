@@ -11,7 +11,8 @@ export type Draft<T extends Section = Section> =
   /** 呼び出した区間から A・B を動かした */
   | { kind: 'changed'; a: number; b: number; loop: T };
 
-const same = (x: number, y: number) => Math.abs(x - y) < 0.05;
+/** 0.1秒単位で同じ時刻か */
+export const same = (x: number, y: number) => Math.abs(x - y) < 0.05;
 
 /** まだ保存していない A-B（下書き）。loops が undefined の間は、保存済みかどうかがまだわからない */
 export function draftOf<T extends Section>(

@@ -4,7 +4,14 @@ import { formatTime } from '@tabtube/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { generateKeyBetween } from 'fractional-indexing';
 import { Bookmark, Ellipsis, GripVertical, Pencil, Replace, Trash2 } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { TextArea, TextField } from '@/components/ui/Form';
@@ -16,7 +23,8 @@ import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { player, usePlayer } from '@/lib/player/controller';
 import { useIsDesktop } from '@/lib/use-url';
-import type { Draft } from '@/lib/player/draft';
+import { same, type Draft } from '@/lib/player/draft';
+import { sectionColors } from '@/lib/player/timeline';
 import { useLoopMutations, type Loop } from '@/lib/use-loop-mutations';
 import { DraftCard } from './DraftCard';
 
@@ -130,6 +138,7 @@ function SectionList({ loops, disabled, onMove, onEdit, onDelete }: SectionListP
   const listRef = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
 
+  const colors = sectionColors(loops);
   const order = loops.map((loop, i) => ({ loop, i }));
   if (drag) order.splice(drag.to, 0, ...order.splice(drag.from, 1));
 
@@ -150,6 +159,7 @@ function SectionList({ loops, disabled, onMove, onEdit, onDelete }: SectionListP
           key={loop.loopId}
           loop={loop}
           number={shown + 1}
+          color={colors.get(loop.loopId)!}
           disabled={disabled}
           dragging={drag?.from === i}
           onEdit={(patch) => onEdit(loop.loopId, patch)}
@@ -183,6 +193,7 @@ function SectionList({ loops, disabled, onMove, onEdit, onDelete }: SectionListP
 interface SectionRowProps {
   loop: Loop;
   number: number;
+  color: string;
   disabled: boolean;
   dragging: boolean;
   onEdit: (patch: Partial<Loop>) => void;
@@ -196,10 +207,20 @@ interface SectionRowProps {
   };
 }
 
-function SectionRow({ loop, number, disabled, dragging, onEdit, onDelete, grip }: SectionRowProps) {
+function SectionRow(props: SectionRowProps) {
+  const { loop, number, color, disabled, dragging, onEdit, onDelete, grip } = props;
   const menuRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<'menu' | 'edit' | null>(null);
   const current = usePlayer((s) => s.loopId === loop.loopId);
+  /** そのままの範囲で開いている。もう一度押すと抜ける */
+  const opened = usePlayer(
+    (s) =>
+      s.loopId === loop.loopId &&
+      s.a !== null &&
+      s.b !== null &&
+      same(s.a, loop.startSec) &&
+      same(s.b, loop.endSec),
+  );
   const complete = usePlayer((s) => s.a !== null && s.b !== null);
   const name = loop.name || t.sectionName(number);
   return (
@@ -222,11 +243,14 @@ function SectionRow({ loop, number, disabled, dragging, onEdit, onDelete, grip }
         type="button"
         disabled={disabled}
         aria-current={current || undefined}
-        title={number <= 9 ? `${name}（${number}）` : name}
-        onClick={() => player.loadLoop(loop)}
+        title={opened ? t.leaveHint : number <= 9 ? `${name}（${number}）` : name}
+        onClick={() => (opened ? player.clearLoop() : player.loadLoop(loop))}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-1.5 text-left -outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="tabular inline-flex size-6 shrink-0 items-center justify-center rounded-[4px] border border-border bg-bg text-meta">
+        <span
+          style={{ '--section': color } as CSSProperties}
+          className="tabular inline-flex size-6 shrink-0 items-center justify-center rounded-[4px] bg-(--section) text-meta font-bold text-bg"
+        >
           {number}
         </span>
         <span className="min-w-0 flex-1">

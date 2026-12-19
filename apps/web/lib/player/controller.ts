@@ -173,6 +173,14 @@ export class PlayerController {
     this.store.set({ currentTime: target });
   }
 
+  /** ゲージで選んだ位置へ。ループの範囲の外なら、A点へ引き戻さないようループを止める */
+  jump(sec: number): void {
+    const { a, b, loop } = this.state;
+    if (loop && a !== null && b !== null && (sec < a || sec >= b)) this.store.set({ loop: false });
+    this.seek(sec);
+    this.persist();
+  }
+
   seekBy(delta: number): void {
     this.seek(this.now() + delta);
   }
@@ -212,6 +220,19 @@ export class PlayerController {
     if (value === null) return false;
     this.applyPoint(point, value);
     return true;
+  }
+
+  /**
+   * 「A点を設定」「B点を設定」。保存した区間を開いているときは、それを変えずに新しい区間を始める。
+   * 2点とも決めたあとで順番が逆になる位置を選んだときも、そこから決め直す。
+   */
+  markPoint(point: Point, sec: number): boolean {
+    const { a, b, loopId, duration } = this.state;
+    const fresh =
+      loopId !== null ||
+      (a !== null && b !== null && resolvePoint({ a, b }, point, sec, duration) === null);
+    if (fresh) this.clearLoop();
+    return this.setPoint(point, sec);
   }
 
   /** ドラッグ用。越えそうなときはぎりぎりで止める */

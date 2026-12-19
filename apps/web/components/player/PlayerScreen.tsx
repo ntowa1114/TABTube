@@ -171,7 +171,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
   const onDraftFocused = useCallback(() => setFocusDraft(false), []);
 
   const setPoint = (point: Point) => {
-    if (!player.setPoint(point, player.now())) {
+    if (!player.markPoint(point, player.now())) {
       toast({ message: copy.player.order, tone: 'error' });
     }
   };

@@ -36,6 +36,9 @@
   --tt-keys-bg:   #DCF8ED;  --tt-keys-fg:   #00634E;
   --tt-other-bg:  #F6F8FA;  --tt-other-fg:  #59636E;
 
+  --tt-section-1: #B45309; --tt-section-2: #8250DF; --tt-section-3: #0F766E; /* 保存した区間の色分け */
+  --tt-section-4: #BF3989; --tt-section-5: #4D7C0F;
+
   --tt-shadow-overlay: 0 8px 24px rgba(31, 35, 40, 0.14);
   color-scheme: light;
 }
@@ -53,6 +56,8 @@
     --tt-drums-bg: #382413;  --tt-drums-fg: #FFC494;
     --tt-keys-bg: #18352D;   --tt-keys-fg: #8CE1C6;
     --tt-other-bg: #161B22;  --tt-other-fg: #A3AEBC;
+    --tt-section-1: #F0A35E; --tt-section-2: #BE9BFF; --tt-section-3: #4FD1C5;
+    --tt-section-4: #F58AC6; --tt-section-5: #A8D65C;
     --tt-shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
     color-scheme: dark;
   }
@@ -68,6 +73,8 @@
   --tt-drums-bg: #382413;  --tt-drums-fg: #FFC494;
   --tt-keys-bg: #18352D;   --tt-keys-fg: #8CE1C6;
   --tt-other-bg: #161B22;  --tt-other-fg: #A3AEBC;
+  --tt-section-1: #F0A35E; --tt-section-2: #BE9BFF; --tt-section-3: #4FD1C5;
+  --tt-section-4: #F58AC6; --tt-section-5: #A8D65C;
   --tt-shadow-overlay: 0 8px 24px rgba(1, 4, 9, 0.6);
   color-scheme: dark;
 }
