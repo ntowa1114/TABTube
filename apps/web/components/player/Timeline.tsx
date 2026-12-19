@@ -10,7 +10,7 @@ import { placeLabels, ticks } from '@/lib/player/timeline';
 import type { Loop } from '@/lib/use-loop-mutations';
 
 /** 練習用タイムライン。押した位置へ移動し、つまみで A・B を決める */
-export function Timeline({ className, loops }: { className: string; loops: Loop[] }) {
+export function Timeline({ loops }: { loops: Loop[] }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const duration = usePlayer((s) => s.duration);
@@ -42,15 +42,12 @@ export function Timeline({ className, loops }: { className: string; loops: Loop[
   const shift = gap < 24 ? (24 - gap) / 2 : 0;
 
   return (
-    <section
-      aria-label={copy.player.timeline}
-      className={cx('px-4 py-3 phone-landscape:col-start-2', className)}
-    >
-      <div className="flex items-center justify-between text-body leading-5 font-bold">
+    <>
+      <div className="flex items-center justify-between text-body leading-5 font-bold lg:hidden">
         <h2>{copy.player.timeline}</h2>
         {loop && <p className="text-accent">{copy.player.abOn}</p>}
       </div>
-      <div ref={areaRef} className={cx('relative mt-1.5', !usable && 'opacity-50')}>
+      <div ref={areaRef} className={cx('relative max-lg:mt-1.5', !usable && 'opacity-50')}>
         <div className="relative" style={{ height: rows * 22 }}>
           {width > 0 &&
             duration > 0 &&
@@ -128,7 +125,7 @@ export function Timeline({ className, loops }: { className: string; loops: Loop[
           )}
         </div>
       </div>
-    </section>
+    </>
   );
 }
 

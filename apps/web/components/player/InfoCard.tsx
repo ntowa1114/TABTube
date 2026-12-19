@@ -37,25 +37,26 @@ export function InfoCard({
   const menuRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<'instrument' | 'menu' | null>(null);
   const desktop = useIsDesktop();
-  const layout = 'flex items-center gap-x-4 gap-y-3 px-4 py-2.5 max-lg:flex-wrap max-lg:py-3';
+  const layout =
+    'flex items-center gap-x-4 gap-y-3 max-lg:flex-wrap max-lg:border-b max-lg:border-border max-lg:bg-bg max-lg:px-4 max-lg:py-3 lg:h-12';
 
   if (!video || !instrument) {
     return (
-      <section className={cx(layout, 'min-h-17', className)}>
+      <section className={cx(layout, className)}>
         <Skeleton className="h-10 w-60" />
       </section>
     );
   }
   return (
     <section className={cx(layout, 'phone-landscape:col-start-2', className)}>
-      <div className="min-w-0 flex-1 max-lg:basis-full">
+      <div className="min-w-0 flex-1 max-lg:basis-full lg:flex lg:items-baseline lg:gap-3">
         <h1
           title={video.songTitle}
           className="truncate text-[20px] leading-tight font-bold lg:text-title lg:leading-7"
         >
           {video.songTitle}
         </h1>
-        <p className="flex text-body leading-5">
+        <p className="flex min-w-0 text-body leading-5 lg:max-w-1/3 lg:shrink-0 lg:text-item">
           <Link
             href={artistHref(video.artist.id)}
             title={video.artist.name}
@@ -106,6 +107,7 @@ export function InfoCard({
         <Menu
           label={copy.player.instrument}
           anchorRef={instrumentRef}
+          align="start" // 右の列の中に収め、動画に重ねない
           onClose={() => setOpen(null)}
           items={video.instruments.map((i) => ({
             id: i,

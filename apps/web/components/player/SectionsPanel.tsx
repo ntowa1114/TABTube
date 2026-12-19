@@ -16,26 +16,28 @@ import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { player, usePlayer } from '@/lib/player/controller';
 import { useIsDesktop } from '@/lib/use-url';
+import type { Draft } from '@/lib/player/draft';
 import { useLoopMutations, type Loop } from '@/lib/use-loop-mutations';
+import { DraftCard } from './DraftCard';
 
 interface SectionsPanelProps {
   youtubeId: string;
   loops: UseQueryResult<Loop[]>;
   disabled: boolean;
-  saving: boolean;
-  onSave: () => void;
-  onSaved: () => void;
+  draft: Draft<Loop> | null;
+  focusDraft: boolean;
+  onDraftFocused: () => void;
+  onLoginToSave: () => void;
 }
 
 const t = copy.player;
 
 /** 右の列の「保存した区間」 */
 export function SectionsPanel(props: SectionsPanelProps) {
-  const { youtubeId, loops, disabled, saving, onSave, onSaved } = props;
+  const { youtubeId, loops, disabled, draft, focusDraft, onDraftFocused, onLoginToSave } = props;
   const { status, signIn } = useAuth();
-  const { create, update, remove } = useLoopMutations(youtubeId);
-  const saveRef = useRef<HTMLButtonElement>(null);
-  const complete = usePlayer((s) => s.a !== null && s.b !== null);
+  const mutations = useLoopMutations(youtubeId);
+  const { update, remove } = mutations;
   const items = loops.data ?? [];
 
   return (
@@ -52,6 +54,16 @@ export function SectionsPanel(props: SectionsPanelProps) {
           <span className="text-meta font-normal">{t.soon}</span>
         </p>
       </div>
+      {draft && !disabled && (
+        <DraftCard
+          draft={draft}
+          nextNumber={items.length + 1}
+          mutations={mutations}
+          focusRequested={focusDraft}
+          onFocused={onDraftFocused}
+          onLogin={onLoginToSave}
+        />
+      )}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4 text-body">
         <Bookmark size={16} aria-hidden />
         <h2 className="font-bold">{t.savedSections}</h2>
@@ -96,46 +108,6 @@ export function SectionsPanel(props: SectionsPanelProps) {
           />
         )}
       </div>
-
-      <div className="p-4">
-        <Button
-          ref={saveRef}
-          variant="secondary"
-          icon={Bookmark}
-          className="h-11 w-full"
-          title={`${t.saveSection}（S）`}
-          disabled={!complete || disabled || status === 'loading'}
-          onClick={() => (saving ? onSaved() : onSave())}
-        >
-          {t.saveSection}
-        </Button>
-      </div>
-      {saving && (
-        <SectionForm
-          title={t.saveSection}
-          anchorRef={saveRef}
-          placeholder={t.sectionName(items.length + 1)}
-          pending={create.isPending}
-          error={create.error}
-          onClose={() => {
-            create.reset();
-            onSaved();
-          }}
-          onSubmit={({ name, memo }) => {
-            const { a, b } = player.store.get();
-            if (a === null || b === null) return;
-            create.mutate(
-              { name, memo, startSec: a, endSec: b },
-              {
-                onSuccess: (loop) => {
-                  player.setLoopId(loop.loopId);
-                  onSaved();
-                },
-              },
-            );
-          }}
-        />
-      )}
     </>
   );
 }
@@ -323,20 +295,18 @@ function SectionRow({ loop, number, disabled, dragging, onEdit, onDelete, grip }
 interface SectionFormProps {
   title: string;
   anchorRef: RefObject<HTMLElement | null>;
-  initial?: { name: string; memo: string };
+  initial: { name: string; memo: string };
   placeholder: string;
-  pending?: boolean;
-  error?: Error | null;
   onClose: () => void;
   onSubmit: (value: { name: string; memo: string }) => void;
 }
 
 /** 名前とメモの小さなフォーム。動画に重ならないよう、PC は右の列の中、スマホは下からのシートにする */
 function SectionForm(props: SectionFormProps) {
-  const { title, anchorRef, initial, placeholder, pending, error, onClose, onSubmit } = props;
+  const { title, anchorRef, initial, placeholder, onClose, onSubmit } = props;
   const desktop = useIsDesktop();
-  const [name, setName] = useState(initial?.name ?? '');
-  const [memo, setMemo] = useState(initial?.memo ?? '');
+  const [name, setName] = useState(initial.name);
+  const [memo, setMemo] = useState(initial.memo);
   return (
     <Popover
       anchorRef={anchorRef}
@@ -356,7 +326,7 @@ function SectionForm(props: SectionFormProps) {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!pending) onSubmit({ name: name.trim(), memo: memo.trim() });
+          onSubmit({ name: name.trim(), memo: memo.trim() });
         }}
       >
         <TextField
@@ -374,10 +344,7 @@ function SectionForm(props: SectionFormProps) {
           value={memo}
           onChange={(e) => setMemo(e.target.value)}
         />
-        {error && (
-          <InlineError message={'code' in error ? error.message : copy.errors.saveFailed} />
-        )}
-        <Button type="submit" variant="primary" loading={pending}>
+        <Button type="submit" variant="primary">
           {t.save}
         </Button>
       </form>

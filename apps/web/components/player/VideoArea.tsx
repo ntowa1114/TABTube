@@ -43,7 +43,7 @@ export function VideoArea({ youtubeId, onReport }: { youtubeId: string; onReport
   return (
     <div
       ref={boxRef}
-      className="relative mx-auto aspect-video w-full overflow-hidden bg-video-bg lg:max-w-[max(356px,calc((100dvh-373px)*16/9))] lg:rounded-control"
+      className="relative mx-auto aspect-video w-full overflow-hidden bg-video-bg lg:max-w-[max(356px,calc((100dvh-366px)*16/9))] lg:rounded-control"
     >
       {/* iframe は React の外で差し込む。この中には何も描かない */}
       <div

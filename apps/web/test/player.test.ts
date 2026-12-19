@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readGuestHistory, writeGuestHistory } from '@/lib/history';
 import { clampPoint, resolvePoint } from '@/lib/player/ab-loop';
 import { nextRate, PlayerController } from '@/lib/player/controller';
+import { draftOf } from '@/lib/player/draft';
 import { matchShortcut } from '@/lib/player/shortcuts';
 import { placeLabels, ticks } from '@/lib/player/timeline';
 import type { YouTubeApi } from '@/lib/player/youtube-api';
@@ -259,4 +260,18 @@ it('未ログインの履歴は、同じ動画を1件にまとめて新しい順
     [V1, 83.4],
     [V2, 0],
   ]);
+});
+
+it('下書きは、保存していない A-B があるときだけ出す', () => {
+  const loops = [{ loopId: 'x', startSec: 10, endSec: 20 }];
+  const draft = (a: number | null, b: number | null, loopId: string | null = null) =>
+    draftOf({ a, b, loopId }, loops);
+  expect(draft(null, null)).toBeNull();
+  expect(draft(5, null)).toEqual({ kind: 'half', next: 'b' });
+  expect(draft(null, 5)).toEqual({ kind: 'half', next: 'a' });
+  expect(draft(5, 9)).toMatchObject({ kind: 'new' });
+  expect(draft(10, 20, 'x')).toBeNull();
+  expect(draft(10.1, 20, 'x')).toMatchObject({ kind: 'changed', loop: loops[0] });
+  expect(draft(10, 20, '削除済み')).toMatchObject({ kind: 'new' });
+  expect(draftOf({ a: 10, b: 20, loopId: 'x' }, undefined)).toBeNull();
 });

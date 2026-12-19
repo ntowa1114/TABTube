@@ -27,7 +27,7 @@ Claude Code がこのフォルダだけを読んで、TABTube の新UIと新し�
 3. Figma（[figma-index.md](figma-index.md)）
 4. リポジトリ外の設計書（背景資料）：「TABTube UI仕様書（UI設計依頼用）」と「TABTube 刷新設計書（AWS移行・登録フロー再設計）」
 
-Figmaの画面のうち、**プレイヤー（S-04）は古い案**（右側に練習パネル、上下に分かれた操作）。プレイヤーは必ず [05-player.md](05-player.md) と `assets/S-04_player_PC_v2*.png` に従う。
+Figmaの画面のうち、**プレイヤー（S-04）は古い案**（右側に練習パネル、上下に分かれた操作）。プレイヤーは必ず [05-player.md](05-player.md) に従う。
 
 ## 実装の前提（変えないこと）
 
