@@ -39,7 +39,7 @@ TABTube/
 
 | スタック | 中身 | 依存 |
 | --- | --- | --- |
-| `DataStack` | DynamoDB テーブル1つ（PITR有効、プロビジョンド 5RCU/5WCU、Streams：NEW_AND_OLD_IMAGES、TTL属性 `ttl`）、カタログ用S3バケット | なし |
+| `DataStack` | DynamoDB テーブル1つ（PITR有効、プロビジョンド 5RCU/5WCU（prod のテーブルだけ 10RCU。dev・prod・GSI の合計で無料枠の 25RCU）、Streams：NEW_AND_OLD_IMAGES、TTL属性 `ttl`）、カタログ用S3バケット | なし |
 | `AuthStack` | Cognito ユーザープール、Google IdP、マネージドログイン（ドメイン接頭辞 `tabtube-{stage}`）、アプリクライアント（パブリック、認可コード＋PKCE）、`admin` グループ | なし |
 | `ApiStack` | HTTP API、JWTオーソライザー（Cognito）、Lambda（Node.js 22、arm64、512MB、esbuildでまとめる、VPCに入れない）、スロットリング | Data, Auth |
 | `JobsStack` | カタログ生成 Lambda（DynamoDB Streams＋1時間ごと）、YouTube再取得 Lambda（EventBridge Scheduler 毎日4:00 JST） | Data |
@@ -178,7 +178,7 @@ interface Catalog {
 | `POST /admin/reports/{youtubeId}/close` | 管理者 | 問題なしとして閉じる |
 | `PATCH /admin/videos/{youtubeId}` | 管理者 | 状態（`active`/`hidden`）と内容の変更 |
 | `DELETE /admin/videos/{youtubeId}` | 管理者 | 削除（関連する `STATS`・通報も） |
-| `GET /admin/videos?q=&status=` | 管理者 | 一覧（Scan＋絞り込み。件数が小さい前提） |
+| `GET /admin/videos?q=&status=` | 管理者 | 一覧（動画とアーティストを1回の Scan で読んで絞り込み。件数が小さい前提） |
 | `GET /admin/artists` | 管理者 | 全員の名前・読み・別名・動画の件数（Scan） |
 | `PATCH /admin/artists/{artistId}` / `POST /admin/artists/merge` | 管理者 | 編集、統合（動画の artistId を付け替え、索引を移す） |
 

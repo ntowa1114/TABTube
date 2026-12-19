@@ -1,5 +1,4 @@
 import {
-  BatchGetCommand,
   DeleteCommand,
   ScanCommand,
   TransactWriteCommand,
@@ -34,20 +33,18 @@ async function scanAll<T>(deps: Deps, filter: string, values: Record<string, unk
   return items;
 }
 
-async function getArtists(deps: Deps, ids: string[]) {
-  const map = new Map<string, ArtistItem>();
-  const unique = [...new Set(ids)];
-  for (let i = 0; i < unique.length; i += 100) {
-    const res = await deps.db.doc.send(
-      new BatchGetCommand({
-        RequestItems: {
-          [deps.db.table]: { Keys: unique.slice(i, i + 100).map((id) => keys.artist(id)) },
-        },
-      }),
-    );
-    for (const a of (res.Responses?.[deps.db.table] ?? []) as ArtistItem[]) map.set(a.artistId, a);
-  }
-  return map;
+/** 動画とアーティストを1回の Scan で読む（読み取り量はテーブルの大きさで決まるので、分けると倍かかる） */
+async function scanLibrary(deps: Deps) {
+  const rows = await scanAll<ArtistItem | VideoItem>(
+    deps,
+    '(begins_with(PK, :artist) OR begins_with(PK, :video)) AND SK = :meta',
+    { ':artist': 'ARTIST#', ':video': 'VIDEO#', ':meta': 'META' },
+  );
+  const isVideo = (row: ArtistItem | VideoItem): row is VideoItem => 'youtubeId' in row;
+  return {
+    videos: rows.filter(isVideo),
+    artists: rows.filter((row): row is ArtistItem => !isVideo(row)),
+  };
 }
 
 const artistNorms = (a: Pick<ArtistItem, 'name' | 'aliases'>) =>
@@ -57,16 +54,10 @@ const artistNorms = (a: Pick<ArtistItem, 'name' | 'aliases'>) =>
 
 /** 一覧（Scan＋絞り込み。件数が小さい前提）。新しい順に最大200件 */
 export async function listVideos(deps: Deps, input: { q?: string; status?: VideoStatus }) {
-  const videos = await scanAll<VideoItem>(deps, 'begins_with(PK, :video) AND SK = :meta', {
-    ':video': 'VIDEO#',
-    ':meta': 'META',
-  });
-  const artists = await getArtists(
-    deps,
-    videos.map((v) => v.artistId),
-  );
+  const library = await scanLibrary(deps);
+  const artists = new Map(library.artists.map((a) => [a.artistId, a]));
   const q = input.q ? normalize(input.q) : '';
-  const filtered = videos.filter((v) => {
+  const filtered = library.videos.filter((v) => {
     if (input.status && v.status !== input.status) return false;
     if (!q) return true;
     const artist = artists.get(v.artistId);
@@ -109,17 +100,10 @@ export async function deleteVideo(deps: Deps, youtubeId: string) {
 
 /** 全員分。件数は、非表示や再生不可の動画も含む */
 export async function listArtists(deps: Deps) {
-  const rows = await scanAll<ArtistItem | VideoItem>(
-    deps,
-    '(begins_with(PK, :artist) OR begins_with(PK, :video)) AND SK = :meta',
-    { ':artist': 'ARTIST#', ':video': 'VIDEO#', ':meta': 'META' },
-  );
+  const { videos, artists } = await scanLibrary(deps);
   const counts = new Map<string, number>();
-  for (const row of rows) {
-    if ('youtubeId' in row) counts.set(row.artistId, (counts.get(row.artistId) ?? 0) + 1);
-  }
-  return rows
-    .filter((row): row is ArtistItem => !('youtubeId' in row))
+  for (const v of videos) counts.set(v.artistId, (counts.get(v.artistId) ?? 0) + 1);
+  return artists
     .map((a) => ({
       id: a.artistId,
       name: a.name,
