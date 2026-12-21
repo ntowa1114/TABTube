@@ -37,9 +37,14 @@ test('段階的テンポアップをオンにすると、ループのたびに�
   await page.getByRole('button', { name: 'A点を設定' }).click();
   await page.waitForTimeout(800);
   await page.getByRole('button', { name: 'B点を設定' }).click();
-  await page.getByRole('tab', { name: 'ツール' }).click();
-  await page.getByText('1回', { exact: true }).click();
-  await page.getByText('1.5×', { exact: true }).click();
+  // A点とB点が決まると、区間パネルの下に出る。対象は下書きの範囲
+  const dock = page.getByRole('region', { name: '段階的テンポアップ' });
+  await expect(dock).toBeVisible();
+  await expect(dock).toContainText('2回ごと・1×まで');
+  await dock.getByRole('button', { name: 'テンポアップの設定' }).click();
+  await dock.getByLabel('くり返す回数').selectOption('1');
+  await dock.getByLabel('目標の速度').selectOption('1.5');
+  await expect(dock).toContainText('1回ごと・1.5×まで');
   await page.getByRole('switch', { name: 'テンポアップ' }).click();
   await page.waitForFunction(
     () => Reflect.get(window, 'fakeYouTube').getPlaybackRate() >= 1.5,
@@ -49,9 +54,9 @@ test('段階的テンポアップをオンにすると、ループのたびに�
     },
   );
   await expect(page.getByText('目標の 1.5× になりました')).toBeVisible();
-  // 区間のタブに戻せる
-  await page.getByRole('tab', { name: '区間' }).click();
-  await expect(page.getByRole('heading', { name: '保存した区間' })).toBeVisible();
+  // A-Bをクリアすると引っ込む
+  await page.getByRole('button', { name: 'A-B クリア' }).click();
+  await expect(dock).toHaveCount(0);
 });
 
 test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({ page }) => {
