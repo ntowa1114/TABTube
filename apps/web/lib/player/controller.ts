@@ -228,6 +228,32 @@ export class PlayerController {
     this.persist();
   }
 
+  /**
+   * 一時的な確認用（#67、dev だけ）。一覧にない速度を YouTube にそのまま渡し、
+   * 返ってくる値と、3秒間の再生位置の進みから測った実際の速度を返す
+   */
+  async probeRate(
+    rate: number,
+  ): Promise<{ reported: number; measured: number | null; available: number[] } | null> {
+    if (!this.usable()) return null;
+    const yt = this.yt!;
+    yt.setPlaybackRate(rate);
+    this.rateCheckAt = Date.now() + 5000;
+    await new Promise((r) => setTimeout(r, 1000));
+    const playing = this.state.playing && !this.state.loop;
+    const t0 = yt.getCurrentTime();
+    const w0 = performance.now();
+    await new Promise((r) => setTimeout(r, 3000));
+    const measured = playing
+      ? (yt.getCurrentTime() - t0) / ((performance.now() - w0) / 1000)
+      : null;
+    return {
+      reported: yt.getPlaybackRate(),
+      measured,
+      available: yt.getAvailablePlaybackRates(),
+    };
+  }
+
   stepRate(direction: -1 | 1): void {
     const next = nextRate(this.state.availableRates, this.state.rate, direction);
     if (next !== null) this.setRate(next);
