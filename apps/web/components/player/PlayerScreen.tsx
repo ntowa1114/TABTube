@@ -36,12 +36,12 @@ import { openVideoDialog } from '@/lib/video-dialog';
 import { InfoCard } from './InfoCard';
 import { NothingOpen } from './NothingOpen';
 import { PracticePanel } from './PracticePanel';
-import { RateProbe } from './RateProbe';
 import { SectionsPanel } from './SectionsPanel';
 import { SetlistCard, useSetlist } from './Setlist';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TempoRampDock } from './TempoRampDock';
 import { VideoArea } from './VideoArea';
+import { useStepRate } from './use-step-rate';
 
 function parseTarget(params: URLSearchParams): PlayerTarget | null {
   const youtubeId = params.get('v');
@@ -130,6 +130,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
   const { favoriteIds, actions } = useVideoActions();
   const { status } = useAuth();
   const requireAuth = useRequireAuth();
+  const stepRate = useStepRate();
   const toast = useToast();
   const loops = useLoops(youtubeId);
   const setlist = useSetlist(playlistId, target);
@@ -248,7 +249,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       case 'clearLoop':
         return player.clearLoop();
       case 'stepRate':
-        return player.stepRate(action.direction);
+        return stepRate(action.direction);
       case 'resetRate':
         return player.setRate(1);
       case 'saveLoop':
@@ -335,7 +336,6 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
           onSetPoint={setPoint}
           onSaveDraft={draft && draft.kind !== 'half' ? saveDraft : undefined}
         />
-        <RateProbe />
       </div>
 
       {/* 高さは左の列に合わせ、区間が多いときは中だけをスクロールさせる */}

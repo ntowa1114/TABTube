@@ -59,6 +59,21 @@ test('段階的テンポアップをオンにすると、ループのたびに�
   await expect(dock).toHaveCount(0);
 });
 
+test('速度は0.05刻みの選択肢で動き、端では設定の案内を1回だけ出す', async ({ page }) => {
+  await openPlayer(page);
+  const slower = page.getByRole('button', { name: '速度を下げる（[）' });
+  const rate = () => page.evaluate(() => Reflect.get(window, 'fakeYouTube').getPlaybackRate());
+  await slower.click();
+  await expect.poll(rate).toBe(0.95);
+  for (let i = 0; i < 5; i++) await slower.click();
+  await expect.poll(rate).toBe(0.25);
+  await slower.click();
+  await expect(page.getByText('いちばん遅い速度です。選択肢は設定で変えられます')).toBeVisible();
+  await expect(page.getByRole('button', { name: '設定を開く' })).toBeVisible();
+  // 案内は1回だけ。そのあとは端のボタンを押せない
+  await expect(slower).toBeDisabled();
+});
+
 test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({ page }) => {
   await openPlayer(page);
   const nav = page.getByRole('navigation', { name: 'メインメニュー' });

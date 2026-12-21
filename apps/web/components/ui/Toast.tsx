@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleMinus, Info } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -17,10 +17,12 @@ import { buttonClass } from './Button';
 
 interface ToastInput {
   message: string;
-  /** removed は「外しました」「削除しました」 */
-  tone?: 'success' | 'removed' | 'error';
+  /** removed は「外しました」「削除しました」。info は操作の案内 */
+  tone?: 'success' | 'removed' | 'error' | 'info';
   /** 渡すと「元に戻す」を出し、表示を5秒にのばす */
   onUndo?: () => void;
+  /** 案内のボタン。渡すと表示を8秒にのばす */
+  actions?: readonly { label: string; onClick: () => void }[];
 }
 
 type ShowToast = (toast: ToastInput) => void;
@@ -47,16 +49,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastBody({ toast, onClose }: { toast: ToastInput; onClose: () => void }) {
-  const { message, tone = 'success', onUndo } = toast;
+  const { message, tone = 'success', onUndo, actions } = toast;
   const ref = useRef<HTMLDivElement>(null);
-  const Icon = { success: CircleCheck, removed: CircleMinus, error: CircleAlert }[tone];
+  const Icon = { success: CircleCheck, removed: CircleMinus, error: CircleAlert, info: Info }[tone];
 
   // モーダルを開いたままでも見えるよう、トップレイヤーに出す
   useLayoutEffect(() => ref.current?.showPopover(), []);
   useEffect(() => {
-    const timer = window.setTimeout(onClose, onUndo ? 5000 : 3000);
+    const timer = window.setTimeout(onClose, actions ? 8000 : onUndo ? 5000 : 3000);
     return () => window.clearTimeout(timer);
-  }, [onClose, onUndo]);
+  }, [onClose, onUndo, actions]);
 
   return (
     <div
@@ -68,7 +70,10 @@ function ToastBody({ toast, onClose }: { toast: ToastInput; onClose: () => void 
         <Icon
           size={18}
           aria-hidden
-          className={cx('shrink-0', tone === 'success' ? 'text-success' : 'text-danger')}
+          className={cx(
+            'shrink-0',
+            tone === 'success' ? 'text-success' : tone === 'info' ? 'text-accent' : 'text-danger',
+          )}
         />
         <p className="text-body font-bold">{message}</p>
         {onUndo && (
@@ -84,6 +89,23 @@ function ToastBody({ toast, onClose }: { toast: ToastInput; onClose: () => void 
           </button>
         )}
       </div>
+      {actions && (
+        <div className="flex flex-wrap justify-end gap-1">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className={buttonClass('ghost', 'sm')}
+              onClick={() => {
+                action.onClick();
+                onClose();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

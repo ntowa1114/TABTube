@@ -3,6 +3,7 @@ import { createStore, useStore, type Store } from '../store';
 import { resumeAt } from '../links';
 import { readItem, writeItem } from '../storage';
 import { clampPoint, resolvePoint, type Point } from './ab-loop';
+import { speedList } from './speed-list';
 import { loadYouTubeApi, YT_STATE, type YouTubeApi, type YouTubePlayer } from './youtube-api';
 
 export interface PlayerState {
@@ -13,7 +14,6 @@ export interface PlayerState {
   currentTime: number;
   duration: number;
   rate: number;
-  availableRates: readonly number[];
   a: number | null;
   b: number | null;
   loop: boolean;
@@ -21,8 +21,6 @@ export interface PlayerState {
   loopId: string | null;
 }
 
-/** 再生を始めるまで、YouTube は選べる速度を [1] としか返さないことがある。それまでの仮の一覧 */
-const PROVISIONAL_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const TICK_MS = 50;
 /** seekTo の直後は、しばらく移動前の時刻が返る */
 const SEEK_SETTLE_MS = 1500;
@@ -35,7 +33,6 @@ const INITIAL: PlayerState = {
   currentTime: 0,
   duration: 0,
   rate: 1,
-  availableRates: PROVISIONAL_RATES,
   a: null,
   b: null,
   loop: false,
@@ -228,35 +225,12 @@ export class PlayerController {
     this.persist();
   }
 
-  /**
-   * 一時的な確認用（#67、dev だけ）。一覧にない速度を YouTube にそのまま渡し、
-   * 返ってくる値と、3秒間の再生位置の進みから測った実際の速度を返す
-   */
-  async probeRate(
-    rate: number,
-  ): Promise<{ reported: number; measured: number | null; available: number[] } | null> {
-    if (!this.usable()) return null;
-    const yt = this.yt!;
-    yt.setPlaybackRate(rate);
-    this.rateCheckAt = Date.now() + 5000;
-    await new Promise((r) => setTimeout(r, 1000));
-    const playing = this.state.playing && !this.state.loop;
-    const t0 = yt.getCurrentTime();
-    const w0 = performance.now();
-    await new Promise((r) => setTimeout(r, 3000));
-    const measured = playing
-      ? (yt.getCurrentTime() - t0) / ((performance.now() - w0) / 1000)
-      : null;
-    return {
-      reported: yt.getPlaybackRate(),
-      measured,
-      available: yt.getAvailablePlaybackRates(),
-    };
-  }
-
-  stepRate(direction: -1 | 1): void {
-    const next = nextRate(this.state.availableRates, this.state.rate, direction);
-    if (next !== null) this.setRate(next);
+  /** 速度の選択肢（設定）の中で1段階動かす。端で動かせなければ false */
+  stepRate(direction: -1 | 1): boolean {
+    const next = nextRate(speedList.get(), this.state.rate, direction);
+    if (next === null) return false;
+    this.setRate(next);
+    return true;
   }
 
   // ---- A-Bループ ----
@@ -482,10 +456,6 @@ export class PlayerController {
     if (duration > 0) this.store.set({ duration });
     if (this.cold) return;
 
-    const rates = yt.getAvailablePlaybackRates();
-    if (rates.length > 0 && rates.join() !== this.state.availableRates.join()) {
-      this.store.set({ availableRates: rates });
-    }
     // 指定どおりの速度にならない動画がある。実際の値に合わせる
     if (Date.now() > this.rateCheckAt) this.store.set({ rate: yt.getPlaybackRate() });
 

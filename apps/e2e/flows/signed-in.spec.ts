@@ -76,3 +76,37 @@ test('開いた動画を再生履歴に残す', async ({ page, api }) => {
     .poll(() => api.sent.map((s) => s.key).filter((k) => k.includes('/me/history')))
     .not.toEqual([]);
 });
+
+test('設定で速度の選択肢を変えると、プレイヤーの −／＋ がそれに従う', async ({ page }) => {
+  await page.goto('/me/settings/');
+  const speeds = page.getByRole('region', { name: '速度の選択肢' });
+  await expect(speeds.getByRole('listitem')).toHaveCount(9);
+  await speeds.getByLabel('追加する速度').fill('3');
+  await speeds.getByRole('button', { name: '追加' }).click();
+  await expect(speeds.getByRole('alert')).toHaveText(
+    '0.25〜2の間で、0.05刻みの数字を入れてください',
+  );
+  await speeds.getByLabel('追加する速度').fill('0.8');
+  await speeds.getByRole('button', { name: '追加' }).click();
+  await speeds.getByRole('button', { name: '0.85×を消す' }).click();
+  await expect(speeds.getByRole('listitem')).toHaveText([
+    '0.25×',
+    '0.5×',
+    '0.75×',
+    '0.8×',
+    '0.9×',
+    '0.95×',
+    '1×',
+    '1.25×',
+    '1.5×',
+  ]);
+
+  await openPlayer(page);
+  const slower = page.getByRole('button', { name: '速度を下げる（[）' });
+  for (const rate of [0.95, 0.9, 0.8]) {
+    await slower.click();
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, 'fakeYouTube').getPlaybackRate()))
+      .toBe(rate);
+  }
+});

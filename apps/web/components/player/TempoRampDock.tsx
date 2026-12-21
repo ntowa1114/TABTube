@@ -12,12 +12,13 @@ import { usePlayer } from '@/lib/player/controller';
 import {
   nextRampRate,
   RAMP_EVERY,
-  RAMP_TARGETS,
   rampEverySetting,
   rampTargetSetting,
+  resolveTarget,
   tempoRamp,
   useTempoRamp,
 } from '@/lib/player/tempo-ramp';
+import { useSpeedList } from '@/lib/player/speed-list';
 import { sectionColors } from '@/lib/player/timeline';
 import { useStoredValue } from '@/lib/stored-value';
 import type { Loop } from '@/lib/use-loop-mutations';
@@ -40,25 +41,25 @@ export function TempoRampDock({ loops, disabled }: TempoRampDockProps) {
   const on = useTempoRamp((s) => s.on);
   const laps = useTempoRamp((s) => s.laps);
   const every = useStoredValue(rampEverySetting);
-  const target = useStoredValue(rampTargetSetting);
+  const rates = useSpeedList();
+  const target = resolveTarget(Number(useStoredValue(rampTargetSetting)), rates);
   const a = usePlayer((s) => s.a);
   const b = usePlayer((s) => s.b);
   const loopId = usePlayer((s) => s.loopId);
   const rate = usePlayer((s) => s.rate);
-  const rates = usePlayer((s) => s.availableRates);
   const looping = usePlayer((s) => s.loop);
 
   if (disabled || a === null || b === null) return null;
 
   const index = loopId === null ? -1 : loops.findIndex((loop) => loop.loopId === loopId);
   const saved = index < 0 ? null : loops[index]!;
-  const targetLabel = t.rampRate(Number(target));
-  const next = nextRampRate(rate, rates, Number(target));
+  const targetLabel = t.rampRate(target);
+  const next = nextRampRate(rate, rates, target);
   const status = !looping
     ? t.rampNeedsLoop
     : next !== null
       ? t.rampNext(Math.max(1, Number(every) - laps), t.rampRate(next))
-      : rate > Number(target)
+      : rate > target
         ? t.rampAbove
         : t.rampDone(t.rampRate(rate));
 
@@ -123,8 +124,8 @@ export function TempoRampDock({ loops, disabled }: TempoRampDockProps) {
           />
           <Select
             label={t.rampTarget}
-            options={RAMP_TARGETS.map((value) => ({ value, label: t.rampRate(Number(value)) }))}
-            value={target}
+            options={rates.map((value) => ({ value: String(value), label: t.rampRate(value) }))}
+            value={String(target)}
             onChange={(value) => rampTargetSetting.set(value)}
           />
         </div>

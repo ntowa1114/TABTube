@@ -11,6 +11,7 @@ import { copy } from '@/lib/copy';
 import { useStoredValue, type StoredValue } from '@/lib/stored-value';
 import { MOTIONS, motionSetting, THEMES, themeSetting } from '@/lib/theme';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { SpeedListEditor } from './SpeedListEditor';
 
 interface ChoiceProps<T extends string> {
   legend: string;
@@ -53,6 +54,9 @@ export function Settings() {
       <Card title={t.display}>
         <Choice legend={t.theme} options={THEMES} labels={t.themes} store={themeSetting} />
         <Choice legend={t.motion} options={MOTIONS} labels={t.motions} store={motionSetting} />
+      </Card>
+      <Card title={t.playback}>
+        <SpeedListEditor />
       </Card>
       <Card title={t.account}>
         <div className="flex flex-col items-start gap-3">
