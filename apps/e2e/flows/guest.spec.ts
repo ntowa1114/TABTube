@@ -59,6 +59,39 @@ test('段階的テンポアップをオンにすると、ループのたびに�
   await expect(dock).toHaveCount(0);
 });
 
+test('ツールタブでカウントインとプリロールを使う', async ({ page }) => {
+  await openPlayer(page);
+  await page.getByRole('tab', { name: 'ツール' }).click();
+  const preroll = page.getByRole('region', { name: 'プリロール' });
+  await preroll.getByRole('switch', { name: 'プリロール' }).click();
+  await preroll.getByLabel('A点の何秒前から').selectOption('1');
+  const count = page.getByRole('region', { name: 'カウントイン' });
+  await count.getByRole('switch', { name: 'カウントイン' }).click();
+  await count.getByLabel('拍の数').selectOption('2');
+  await count.getByLabel('テンポ（1×のとき）').fill('60');
+  await count.getByLabel('テンポ（1×のとき）').press('Enter');
+
+  // 再生を押すと、まず数える（1拍1秒）。そのあと再生が始まる
+  const playing = () => page.evaluate(() => Reflect.get(window, 'fakeYouTube').at !== null);
+  await page.getByRole('button', { name: '再生', exact: true }).click();
+  await expect(page.getByRole('button', { name: /カウント中 1 \/ 2/ })).toBeVisible();
+  expect(await playing()).toBe(false);
+  await expect(page.getByRole('button', { name: /カウント中 2 \/ 2/ })).toBeVisible();
+  await expect.poll(playing, { timeout: 5000 }).toBe(true);
+  await expect(page.getByRole('button', { name: '一時停止', exact: true })).toBeVisible();
+
+  // ループはA点の1秒前へ戻る
+  await page.waitForFunction(() => Reflect.get(window, 'fakeYouTube').getCurrentTime() > 2.5);
+  const a = await page.evaluate<number>(() => Reflect.get(window, 'fakeYouTube').getCurrentTime());
+  await page.getByRole('button', { name: 'A点を設定' }).click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'B点を設定' }).click();
+  await page.waitForFunction(() => Reflect.get(window, 'fakeYouTube').seeks.length >= 1);
+  const [seek] = await page.evaluate<number[]>(() => Reflect.get(window, 'fakeYouTube').seeks);
+  expect(seek).toBeGreaterThan(a - 1.4);
+  expect(seek).toBeLessThan(a - 0.6);
+});
+
 test('速度は0.05刻みの選択肢で動き、端では設定の案内を1回だけ出す', async ({ page }) => {
   await openPlayer(page);
   const slower = page.getByRole('button', { name: '速度を下げる（[）' });
