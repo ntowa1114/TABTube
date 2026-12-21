@@ -74,6 +74,8 @@ jobs:
         env:
           # トップの使い方動画。GitHub の変数に入れると出る（なければ出さない）
           NEXT_PUBLIC_INTRO_VIDEO_ID: ${{ vars.NEXT_PUBLIC_INTRO_VIDEO_ID }}
+          # dev だけの一時的な確認（#67 の速度）を出すため
+          NEXT_PUBLIC_STAGE: ${{ inputs.stage }}
         run: pnpm --filter @tabtube/web --filter @tabtube/admin build
 
       - name: CDK でデプロイ

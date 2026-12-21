@@ -36,6 +36,7 @@ import { openVideoDialog } from '@/lib/video-dialog';
 import { InfoCard } from './InfoCard';
 import { NothingOpen } from './NothingOpen';
 import { PracticePanel } from './PracticePanel';
+import { RateProbe } from './RateProbe';
 import { SectionsPanel } from './SectionsPanel';
 import { SetlistCard, useSetlist } from './Setlist';
 import { ShortcutsDialog } from './ShortcutsDialog';
@@ -334,6 +335,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
           onSetPoint={setPoint}
           onSaveDraft={draft && draft.kind !== 'half' ? saveDraft : undefined}
         />
+        <RateProbe />
       </div>
 
       {/* 高さは左の列に合わせ、区間が多いときは中だけをスクロールさせる */}
