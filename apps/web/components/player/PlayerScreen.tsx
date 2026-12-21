@@ -39,7 +39,9 @@ import { PracticePanel } from './PracticePanel';
 import { SectionsPanel } from './SectionsPanel';
 import { SetlistCard, useSetlist } from './Setlist';
 import { ShortcutsDialog } from './ShortcutsDialog';
+import { PanelTabs, type PanelTab } from './PanelTabs';
 import { TempoRampDock } from './TempoRampDock';
+import { ToolsPanel } from './ToolsPanel';
 import { VideoArea } from './VideoArea';
 import { useStepRate } from './use-step-rate';
 
@@ -137,6 +139,12 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
   const blocked = usePlayerUi((s) => s.keysBlocked);
   const unavailable = usePlayer((s) => s.status === 'unavailable');
   const [focusDraft, setFocusDraft] = useState(false);
+  const [tab, setTab] = useState<PanelTab>('sections');
+  /** 下書きは区間のタブにあるので、そちらを開いてから移る */
+  const focusDraftCard = () => {
+    setTab('sections');
+    setFocusDraft(true);
+  };
   const a = usePlayer((s) => s.a);
   const b = usePlayer((s) => s.b);
   const loopId = usePlayer((s) => s.loopId);
@@ -181,13 +189,13 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
   const saveDraft = () => {
     if (!draft || draft.kind === 'half') return;
     const { a, b } = draft;
-    if (requireAuth({ type: 'saveLoop', youtubeId, a, b })) setFocusDraft(true);
+    if (requireAuth({ type: 'saveLoop', youtubeId, a, b })) focusDraftCard();
     else player.pause(); // ログインのお願いは動画に重なるので、止めてから見せる
   };
   usePendingAction('saveLoop', ({ youtubeId: saved, a, b }) => {
     if (saved !== youtubeId) return;
     player.restoreLoop(youtubeId, a, b);
-    setFocusDraft(true);
+    focusDraftCard();
   });
   const onDraftFocused = useCallback(() => setFocusDraft(false), []);
 
@@ -351,17 +359,31 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
                 <p>{copy.player.keysBlockedHint}</p>
               </div>
             )}
-            <SectionsPanel
-              key={youtubeId}
-              youtubeId={youtubeId}
-              loops={loops}
-              disabled={unavailable}
-              draft={draft}
-              focusDraft={focusDraft}
-              onDraftFocused={onDraftFocused}
-              onLoginToSave={saveDraft}
-            />
-            <TempoRampDock loops={loops.data ?? []} disabled={unavailable} />
+            <PanelTabs tab={tab} onChange={setTab} />
+            <div
+              id="panel-body"
+              role="tabpanel"
+              aria-labelledby={`panel-tab-${tab}`}
+              className="flex flex-col lg:min-h-0 lg:flex-1"
+            >
+              {tab === 'sections' ? (
+                <>
+                  <SectionsPanel
+                    key={youtubeId}
+                    youtubeId={youtubeId}
+                    loops={loops}
+                    disabled={unavailable}
+                    draft={draft}
+                    focusDraft={focusDraft}
+                    onDraftFocused={onDraftFocused}
+                    onLoginToSave={saveDraft}
+                  />
+                  <TempoRampDock loops={loops.data ?? []} disabled={unavailable} />
+                </>
+              ) : (
+                <ToolsPanel disabled={unavailable} />
+              )}
+            </div>
           </div>
           {playlistId && <SetlistCard className={`${card} border-b`} setlist={setlist} />}
           <LegalLinks className="flex-wrap gap-x-4 px-4 py-3 lg:px-0 lg:py-0" />

@@ -93,6 +93,13 @@ export class PlayerController {
   onEnded: (() => void) | null = null;
   /** A-Bループで B点から A点へ戻ったとき（段階的テンポアップが数える） */
   onLoopRestart: (() => void) | null = null;
+  /** ループの頭で、A点より何秒前から再生するか（プリロール） */
+  prerollSeconds: () => number = () => 0;
+  /**
+   * 再生を始める直前に挟む（カウントイン）。true を返したら、done が呼ばれるまで再生を待つ。
+   * reason は、再生ボタンなどで始めたら play、ループで頭に戻ったら loop
+   */
+  beforePlay: ((reason: 'play' | 'loop', done: () => void) => boolean) | null = null;
 
   constructor(private readonly loadApi: () => Promise<YouTubeApi> = loadYouTubeApi) {}
 
@@ -162,6 +169,12 @@ export class PlayerController {
 
   play(): void {
     if (!this.usable()) return;
+    if (this.beforePlay?.('play', () => this.playNow())) return;
+    this.playNow();
+  }
+
+  private playNow(): void {
+    if (!this.usable()) return;
     if (this.coldSeek !== null) {
       this.startSeek(this.coldSeek);
       this.coldSeek = null;
@@ -206,7 +219,7 @@ export class PlayerController {
   /** 最初から。ループ中は A点から */
   restart(): void {
     const { loop, a } = this.state;
-    this.seek(loop && a !== null ? a : 0);
+    this.seek(loop && a !== null ? this.loopStart(a) : 0);
   }
 
   /** 今の位置。表示用の currentTime より細かい */
@@ -282,7 +295,7 @@ export class PlayerController {
   loadLoop(section: { loopId: string | null; startSec: number; endSec: number }): void {
     const { loopId, startSec, endSec } = section;
     this.store.set({ a: startSec, b: endSec, loop: true, loopId });
-    this.seek(startSec);
+    this.seek(this.loopStart(startSec));
     this.persist();
   }
 
@@ -326,6 +339,11 @@ export class PlayerController {
     const completed = this.state[point] === null && other !== null;
     this.store.set({ [point]: value, ...(completed && { loop: true }) });
     this.persist();
+  }
+
+  /** ループで戻る先。プリロールがあれば A点の少し前 */
+  private loopStart(a: number): number {
+    return Math.max(0, a - this.prerollSeconds());
   }
 
   private startSeek(target: number): void {
@@ -436,9 +454,13 @@ export class PlayerController {
     this.ended = code === YT_STATE.ended;
     if (this.ended && loop && a !== null) {
       // B点が動画の終わりにあるとき
-      this.startSeek(a);
-      this.yt!.playVideo();
+      this.startSeek(this.loopStart(a));
       this.onLoopRestart?.();
+      if (this.beforePlay?.('loop', () => this.playNow())) {
+        // カウントの間は止めておく。曲の終わりとしては扱わない
+        this.yt!.pauseVideo();
+        this.store.set({ playing: false });
+      } else this.yt!.playVideo();
       return;
     }
     this.store.set({ playing: false });
@@ -467,9 +489,10 @@ export class PlayerController {
     }
     const { playing, loop, a, b, currentTime } = this.state;
     if (playing && loop && a !== null && b !== null && time >= b) {
-      this.startSeek(a);
-      time = a;
+      time = this.loopStart(a);
+      this.startSeek(time);
       this.onLoopRestart?.();
+      if (this.beforePlay?.('loop', () => this.playNow())) this.yt!.pauseVideo();
     }
     // 表示は0.1秒単位なので、その桁が変わったときだけ知らせる
     if (Math.floor(time * 10) !== Math.floor(currentTime * 10)) {

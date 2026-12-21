@@ -18,6 +18,16 @@ import {
   parseRates,
   speedList,
 } from '@/lib/player/speed-list';
+import {
+  countInBeatsSetting,
+  countInEveryLoopSetting,
+  countInSetting,
+  createCountIn,
+  prerollSecondsSetting,
+  prerollSetting,
+  tapBpm,
+  type Clicker,
+} from '@/lib/player/count-in';
 import { placeLabels, sectionColors, ticks } from '@/lib/player/timeline';
 import type { YouTubeApi } from '@/lib/player/youtube-api';
 
@@ -458,5 +468,98 @@ describe('速度の選択肢', () => {
     expect(c.stepRate(-1)).toBe(false);
     speedList.set([...DEFAULT_RATES]);
     expect(localStorage.getItem('tabtube.speeds.v1')).toBeNull();
+  });
+});
+
+describe('プリロールとカウントイン', () => {
+  const fakeClicker = () => {
+    const clicks: [number, boolean][] = [];
+    const clicker: Clicker = {
+      resume: () => undefined,
+      click: (delay, accent) => void clicks.push([delay, accent]),
+      stop: () => undefined,
+    };
+    return { clicks, make: () => clicker };
+  };
+  afterEach(() => {
+    for (const store of [prerollSetting, countInSetting, countInEveryLoopSetting]) store.set('off');
+    prerollSecondsSetting.set('2');
+    countInBeatsSetting.set('4');
+  });
+
+  it('プリロールがオンなら、ループの頭と区間の呼び出しで A点の少し前へ戻る', async () => {
+    const { c, yt, tick } = await start();
+    createCountIn(c, () => null);
+    prerollSetting.set('on');
+    prerollSecondsSetting.set('3');
+    c.loadLoop({ loopId: 'x', startSec: 10, endSec: 20 });
+    expect(c.store.get().currentTime).toBe(7);
+    c.play();
+    await vi.advanceTimersByTimeAsync(1600);
+    yt.calls = [];
+    yt.time = 20.05;
+    await tick();
+    expect(yt.calls).toEqual(['seek 7']);
+    c.loadLoop({ loopId: 'y', startSec: 1, endSec: 5 });
+    expect(c.store.get().currentTime).toBe(0); // 0秒より前には行かない
+  });
+
+  it('カウントインは拍を数えてから再生する。もう一度押すとやめる', async () => {
+    const { c, yt } = await start();
+    const { clicks, make } = fakeClicker();
+    const count = createCountIn(c, make);
+    countInSetting.set('on');
+    countInBeatsSetting.set('4');
+    count.setBpm(120); // 0.5秒ごと
+    c.play();
+    expect(yt.calls).not.toContain('play');
+    expect(count.store.get()).toMatchObject({ beat: 1, beats: 4 });
+    expect(clicks).toEqual([
+      [0, true],
+      [0.5, false],
+      [1, false],
+      [1.5, false],
+    ]);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(count.store.get().beat).toBe(3);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(yt.calls).toContain('play');
+    expect(count.store.get().beat).toBe(0);
+
+    c.pause();
+    yt.calls = [];
+    c.play();
+    c.toggle(); // 数えている間に押す
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(yt.calls).not.toContain('play');
+    expect(count.store.get().beat).toBe(0);
+  });
+
+  it('速度に合わせて数える。ループのたびに数えるときは、頭で止めて数える', async () => {
+    const { c, yt, tick } = await start();
+    const { clicks, make } = fakeClicker();
+    const count = createCountIn(c, make);
+    count.setBpm(100);
+    c.setRate(0.5); // 50 BPM = 1.2秒ごと
+    c.play();
+    countInSetting.set('on');
+    countInEveryLoopSetting.set('on');
+    countInBeatsSetting.set('2');
+    c.setPoint('a', 10);
+    c.setPoint('b', 20);
+    yt.calls = [];
+    yt.time = 20.05;
+    await tick();
+    expect(yt.calls).toEqual(['seek 10', 'pause']);
+    expect(clicks.map(([delay]) => delay)).toEqual([0, 1.2]);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(yt.calls.at(-1)).toBe('play');
+  });
+
+  it('タップの間隔から、1×のときのテンポを出す', () => {
+    expect(tapBpm([0], 1)).toBeNull();
+    expect(tapBpm([0, 500, 1000], 1)).toBe(120);
+    expect(tapBpm([0, 1000], 0.5)).toBe(120); // 0.5×で60なら、原曲は120
+    expect(tapBpm([0, 100], 1)).toBe(240); // 上限
   });
 });
