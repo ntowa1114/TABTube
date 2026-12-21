@@ -3,6 +3,7 @@ import { createStore, useStore, type Store } from '../store';
 import { resumeAt } from '../links';
 import { readItem, writeItem } from '../storage';
 import { clampPoint, resolvePoint, type Point } from './ab-loop';
+import { prerollSeconds } from './preroll';
 import { speedList } from './speed-list';
 import { loadYouTubeApi, YT_STATE, type YouTubeApi, type YouTubePlayer } from './youtube-api';
 
@@ -94,12 +95,7 @@ export class PlayerController {
   /** A-Bループで B点から A点へ戻ったとき（段階的テンポアップが数える） */
   onLoopRestart: (() => void) | null = null;
   /** ループの頭で、A点より何秒前から再生するか（プリロール） */
-  prerollSeconds: () => number = () => 0;
-  /**
-   * 再生を始める直前に挟む（カウントイン）。true を返したら、done が呼ばれるまで再生を待つ。
-   * reason は、再生ボタンなどで始めたら play、ループで頭に戻ったら loop
-   */
-  beforePlay: ((reason: 'play' | 'loop', done: () => void) => boolean) | null = null;
+  prerollSeconds: () => number = prerollSeconds;
 
   constructor(private readonly loadApi: () => Promise<YouTubeApi> = loadYouTubeApi) {}
 
@@ -168,12 +164,6 @@ export class PlayerController {
   // ---- 再生 ----
 
   play(): void {
-    if (!this.usable()) return;
-    if (this.beforePlay?.('play', () => this.playNow())) return;
-    this.playNow();
-  }
-
-  private playNow(): void {
     if (!this.usable()) return;
     if (this.coldSeek !== null) {
       this.startSeek(this.coldSeek);
@@ -455,12 +445,8 @@ export class PlayerController {
     if (this.ended && loop && a !== null) {
       // B点が動画の終わりにあるとき
       this.startSeek(this.loopStart(a));
+      this.yt!.playVideo();
       this.onLoopRestart?.();
-      if (this.beforePlay?.('loop', () => this.playNow())) {
-        // カウントの間は止めておく。曲の終わりとしては扱わない
-        this.yt!.pauseVideo();
-        this.store.set({ playing: false });
-      } else this.yt!.playVideo();
       return;
     }
     this.store.set({ playing: false });
@@ -492,7 +478,6 @@ export class PlayerController {
       time = this.loopStart(a);
       this.startSeek(time);
       this.onLoopRestart?.();
-      if (this.beforePlay?.('loop', () => this.playNow())) this.yt!.pauseVideo();
     }
     // 表示は0.1秒単位なので、その桁が変わったときだけ知らせる
     if (Math.floor(time * 10) !== Math.floor(currentTime * 10)) {

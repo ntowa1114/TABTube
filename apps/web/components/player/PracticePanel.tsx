@@ -20,7 +20,6 @@ import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import type { Point } from '@/lib/player/ab-loop';
 import { nextRate, player, usePlayer } from '@/lib/player/controller';
-import { useCountIn } from '@/lib/player/count-in';
 import { useSpeedHintAvailable, useSpeedList } from '@/lib/player/speed-list';
 import type { Loop } from '@/lib/use-loop-mutations';
 import { useIsDesktop } from '@/lib/use-url';
@@ -118,9 +117,6 @@ export function PracticePanel({ loops, onSetPoint, onSaveDraft }: PracticePanelP
 function PlayButtons() {
   const usable = usePlayer((s) => s.status === 'ready');
   const playing = usePlayer((s) => s.playing);
-  /** カウントインの間は、再生ボタンに拍を出す。押すとやめる */
-  const beat = useCountIn((s) => s.beat);
-  const beats = useCountIn((s) => s.beats);
   return (
     <div className="flex items-center gap-1.5 lg:gap-2">
       <IconButton
@@ -143,8 +139,7 @@ function PlayButtons() {
       </button>
       <button
         type="button"
-        title={beat > 0 ? t.countingHint : `${playing ? t.pause : t.play}（Space）`}
-        aria-label={beat > 0 ? t.counting(beat, beats) : undefined}
+        title={`${playing ? t.pause : t.play}（Space）`}
         disabled={!usable}
         onClick={() => player.toggle()}
         className={buttonClass(
@@ -153,17 +148,8 @@ function PlayButtons() {
           'h-12 w-24 gap-1.5 px-0! pointer-coarse:h-12 max-[350px]:w-12 lg:text-item @min-[660px]:w-32',
         )}
       >
-        {beat > 0 ? (
-          <span aria-hidden className="tabular text-[20px] font-bold">
-            {beat}
-            <span className="text-body font-normal opacity-70"> / {beats}</span>
-          </span>
-        ) : (
-          <>
-            {playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
-            <span className="max-[350px]:sr-only">{playing ? t.pause : t.play}</span>
-          </>
-        )}
+        {playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
+        <span className="max-[350px]:sr-only">{playing ? t.pause : t.play}</span>
       </button>
       <button
         type="button"
