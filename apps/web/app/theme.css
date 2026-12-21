@@ -199,7 +199,8 @@ html {
 .tt-popover {
   animation: tt-pop 150ms var(--ease-standard);
 }
-.tt-toast {
+.tt-toast,
+.tt-dock {
   animation: tt-rise 200ms var(--ease-standard);
 }
 .tt-skeleton {
