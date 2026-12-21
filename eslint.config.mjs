@@ -8,8 +8,6 @@ export default tseslint.config(
   {
     // 旧アプリと旧スクリプトはそれぞれの設定のまま（移行後に削除する）
     ignores: [
-      'client/**',
-      'scripts/legacy/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/out/**',

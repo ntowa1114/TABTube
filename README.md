@@ -2,7 +2,9 @@
 
 
 
-サービスURL : https://tab-tube.vercel.app/
+サービスURL : リリース準備中（旧サイトは 2026-12 に終了しました）
+
+> この README は旧版（Next.js＋Neon＋Supabase、Vercel）の説明です。現在は AWS サーバーレスで作り直しており、構成は [CLAUDE.md](CLAUDE.md) と [decide_docs/](decide_docs/README.md) にあります。
 
 <img width="1536" height="1024" alt="TABTubeサムネイル" src="https://github.com/user-attachments/assets/4bfe6ff0-8b8e-466e-84cd-f705d1062bd6" />
 
