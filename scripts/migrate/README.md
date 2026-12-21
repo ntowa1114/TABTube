@@ -2,6 +2,8 @@
 
 旧アプリ（Neon の `public.videos`）の動画を、新しい DynamoDB に移すスクリプト（移行計画 P4）。
 
+> 移行は完了し、Neon は 2026-12 に削除した。もう実行できない。タイトルの解析と名前の正規化の記録として残している。
+
 ## 準備
 
 - `scripts/migrate/.env` に `NEON_DATABASE_URL=...`（`.env.example` を参照。gitignore 済み）

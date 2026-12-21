@@ -1,9 +1,0 @@
-{
-  "name": "tabtube-legacy-import-scripts",
-  "private": true,
-  "description": "旧構成（Neon / ローカルPostgres）向けの動画取り込みスクリプト。新構成への移行（P4）が終わったら削除する",
-  "type": "commonjs",
-  "dependencies": {
-    "pg": "^8.20.0"
-  }
-}
