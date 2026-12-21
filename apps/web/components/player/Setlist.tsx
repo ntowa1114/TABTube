@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Menu } from '@/components/ui/Menu';
 import { InlineError, Skeleton } from '@/components/ui/States';
+import { Switch } from '@/components/ui/Switch';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { autoplaySetting } from '@/lib/player/autoplay';
@@ -128,31 +129,12 @@ export function SetlistCard({
 
 function AutoplaySwitch() {
   const on = useStoredValue(autoplaySetting) === 'on';
-  const t = copy.player;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      title={t.autoplayHint}
-      onClick={() => autoplaySetting.set(on ? 'off' : 'on')}
-      className="flex min-h-9 items-center justify-between gap-3 rounded-control text-left text-body pointer-coarse:min-h-11"
-    >
-      {t.autoplay}
-      <span
-        aria-hidden
-        className={cx(
-          'flex h-6 w-10 shrink-0 items-center rounded-pill p-0.5 transition-colors duration-150',
-          on ? 'bg-action' : 'bg-muted',
-        )}
-      >
-        <span
-          className={cx(
-            'size-5 rounded-pill bg-on-action transition-transform duration-150 ease-standard',
-            on && 'translate-x-4',
-          )}
-        />
-      </span>
-    </button>
+    <Switch
+      label={copy.player.autoplay}
+      title={copy.player.autoplayHint}
+      checked={on}
+      onChange={(checked) => autoplaySetting.set(checked ? 'on' : 'off')}
+    />
   );
 }

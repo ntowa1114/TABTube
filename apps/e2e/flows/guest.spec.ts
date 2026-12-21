@@ -30,6 +30,30 @@ test('A点とB点の間を繰り返す', async ({ page }) => {
   expect(seeks[0]).toBeLessThan(2.5);
 });
 
+test('段階的テンポアップをオンにすると、ループのたびに速度が上がる', async ({ page }) => {
+  await openPlayer(page);
+  await page.getByRole('button', { name: '再生', exact: true }).click();
+  await page.waitForFunction(() => Reflect.get(window, 'fakeYouTube').getCurrentTime() > 1);
+  await page.getByRole('button', { name: 'A点を設定' }).click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'B点を設定' }).click();
+  await page.getByRole('tab', { name: 'ツール' }).click();
+  await page.getByText('1回', { exact: true }).click();
+  await page.getByText('1.5×', { exact: true }).click();
+  await page.getByRole('switch', { name: 'テンポアップ' }).click();
+  await page.waitForFunction(
+    () => Reflect.get(window, 'fakeYouTube').getPlaybackRate() >= 1.5,
+    null,
+    {
+      timeout: 10_000,
+    },
+  );
+  await expect(page.getByText('目標の 1.5× になりました')).toBeVisible();
+  // 区間のタブに戻せる
+  await page.getByRole('tab', { name: '区間' }).click();
+  await expect(page.getByRole('heading', { name: '保存した区間' })).toBeVisible();
+});
+
 test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({ page }) => {
   await openPlayer(page);
   const nav = page.getByRole('navigation', { name: 'メインメニュー' });

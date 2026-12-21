@@ -44,18 +44,6 @@ export function SectionsPanel(props: SectionsPanelProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 p-3 pb-0">
-        <p className="flex h-10 items-center justify-center rounded-control border border-accent/30 bg-accent-subtle text-body font-bold text-accent">
-          {t.sections}
-        </p>
-        <p
-          aria-disabled="true"
-          className="flex h-10 items-center justify-center rounded-control border border-border text-body font-bold text-muted"
-        >
-          {t.tools}
-          <span className="text-meta font-normal">{t.soon}</span>
-        </p>
-      </div>
       {draft && !disabled && (
         <DraftCard
           draft={draft}

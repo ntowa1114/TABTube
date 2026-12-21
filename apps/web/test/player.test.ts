@@ -4,6 +4,12 @@ import { clampPoint, resolvePoint } from '@/lib/player/ab-loop';
 import { nextRate, PlayerController } from '@/lib/player/controller';
 import { draftOf } from '@/lib/player/draft';
 import { matchShortcut } from '@/lib/player/shortcuts';
+import {
+  createTempoRamp,
+  rampEverySetting,
+  rampStep,
+  rampTargetSetting,
+} from '@/lib/player/tempo-ramp';
 import { placeLabels, sectionColors, ticks } from '@/lib/player/timeline';
 import type { YouTubeApi } from '@/lib/player/youtube-api';
 
@@ -356,4 +362,51 @@ it('下書きは、保存していない A-B があるときだけ出す', () =>
   expect(draft(10.1, 20, 'x')).toMatchObject({ kind: 'changed', loop: loops[0] });
   expect(draft(10, 20, '削除済み')).toMatchObject({ kind: 'new' });
   expect(draftOf({ a: 10, b: 20, loopId: 'x' }, undefined)).toBeNull();
+});
+
+describe('段階的テンポアップ', () => {
+  const rates = [0.25, 0.5, 0.75, 1, 1.5, 2];
+
+  it('決めた周回ごとに1段階上げ、目標は越えない', () => {
+    const base = { every: 2, rates, target: 1 };
+    expect(rampStep({ ...base, laps: 0, rate: 0.5 })).toEqual({ laps: 1, rate: null });
+    expect(rampStep({ ...base, laps: 1, rate: 0.5 })).toEqual({ laps: 0, rate: 0.75 });
+    expect(rampStep({ ...base, laps: 1, rate: 1 })).toEqual({ laps: 2, rate: null });
+    expect(rampStep({ ...base, laps: 1, rate: 1, target: 1.25 })).toEqual({ laps: 2, rate: null });
+  });
+
+  it('ループで戻るたびに数え、範囲や速度を変えたら数え直す。別の動画では止まる', async () => {
+    rampEverySetting.set('2');
+    rampTargetSetting.set('1');
+    const { c, yt, tick } = await start();
+    const ramp = createTempoRamp(c);
+    c.play();
+    await tick();
+    c.setRate(0.5);
+    c.setPoint('a', 10);
+    c.setPoint('b', 20);
+    ramp.setOn(true);
+    const lap = async () => {
+      yt.time = c.store.get().b! + 0.1;
+      await tick();
+      await vi.advanceTimersByTimeAsync(1600);
+    };
+    await lap();
+    expect(ramp.store.get()).toEqual({ on: true, laps: 1 });
+    await lap();
+    expect(yt.rate).toBe(0.75);
+    expect(ramp.store.get().laps).toBe(0);
+    await lap();
+    c.setPoint('b', 19); // 数えていた1周は捨て、新しい範囲で数え直す
+    await lap();
+    expect(yt.rate).toBe(0.75);
+    await lap();
+    expect(yt.rate).toBe(1);
+    await lap();
+    await lap();
+    expect(yt.rate).toBe(1); // 目標で止まる
+    c.open(V2);
+    expect(ramp.store.get().on).toBe(false);
+    rampEverySetting.set('2');
+  });
 });

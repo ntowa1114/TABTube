@@ -94,6 +94,8 @@ export class PlayerController {
   private starting = false;
   /** 曲が最後まで終わったとき（ループで戻るときは呼ばない） */
   onEnded: (() => void) | null = null;
+  /** A-Bループで B点から A点へ戻ったとき（段階的テンポアップが数える） */
+  onLoopRestart: (() => void) | null = null;
 
   constructor(private readonly loadApi: () => Promise<YouTubeApi> = loadYouTubeApi) {}
 
@@ -436,6 +438,7 @@ export class PlayerController {
       // B点が動画の終わりにあるとき
       this.startSeek(a);
       this.yt!.playVideo();
+      this.onLoopRestart?.();
       return;
     }
     this.store.set({ playing: false });
@@ -470,6 +473,7 @@ export class PlayerController {
     if (playing && loop && a !== null && b !== null && time >= b) {
       this.startSeek(a);
       time = a;
+      this.onLoopRestart?.();
     }
     // 表示は0.1秒単位なので、その桁が変わったときだけ知らせる
     if (Math.floor(time * 10) !== Math.floor(currentTime * 10)) {
