@@ -20,10 +20,12 @@ import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import type { Point } from '@/lib/player/ab-loop';
 import { nextRate, player, usePlayer } from '@/lib/player/controller';
+import { useSpeedHintAvailable, useSpeedList } from '@/lib/player/speed-list';
 import type { Loop } from '@/lib/use-loop-mutations';
 import { useIsDesktop } from '@/lib/use-url';
 import { PointEditor } from './PointEditor';
 import { Timeline } from './Timeline';
+import { useStepRate } from './use-step-rate';
 
 // 指で押す環境では 48px（05 §3）
 const button = (className?: string) =>
@@ -184,7 +186,10 @@ const rateText = (rate: number) => `${Number(rate.toFixed(2))}×`;
 function SpeedGroup() {
   const usable = usePlayer((s) => s.status === 'ready');
   const rate = usePlayer((s) => s.rate);
-  const rates = usePlayer((s) => s.availableRates);
+  const rates = useSpeedList();
+  const stepRate = useStepRate();
+  /** 端でも、案内をまだ出せるなら押せるようにしておく */
+  const hint = useSpeedHintAvailable();
   const ref = useRef<HTMLButtonElement>(null);
   /** 開いているときの、一覧の高さの上限 */
   const [room, setRoom] = useState<number | null>(null);
@@ -205,8 +210,8 @@ function SpeedGroup() {
         size={44}
         className={square}
         label={`${t.slower}（[）`}
-        disabled={!usable || nextRate(rates, rate, -1) === null}
-        onClick={() => player.stepRate(-1)}
+        disabled={!usable || (nextRate(rates, rate, -1) === null && !hint)}
+        onClick={() => stepRate(-1)}
       />
       <button
         ref={ref}
@@ -227,8 +232,8 @@ function SpeedGroup() {
         size={44}
         className={square}
         label={`${t.faster}（]）`}
-        disabled={!usable || nextRate(rates, rate, 1) === null}
-        onClick={() => player.stepRate(1)}
+        disabled={!usable || (nextRate(rates, rate, 1) === null && !hint)}
+        onClick={() => stepRate(1)}
       />
       <button
         type="button"

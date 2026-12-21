@@ -9,7 +9,6 @@ export interface YouTubePlayer {
   getDuration(): number;
   getPlaybackRate(): number;
   setPlaybackRate(rate: number): void;
-  getAvailablePlaybackRates(): number[];
   destroy(): void;
 }
 

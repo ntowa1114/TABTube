@@ -9,7 +9,15 @@ import {
   rampEverySetting,
   rampStep,
   rampTargetSetting,
+  resolveTarget,
 } from '@/lib/player/tempo-ramp';
+import {
+  ALL_RATES,
+  DEFAULT_RATES,
+  normalizeRate,
+  parseRates,
+  speedList,
+} from '@/lib/player/speed-list';
 import { placeLabels, sectionColors, ticks } from '@/lib/player/timeline';
 import type { YouTubeApi } from '@/lib/player/youtube-api';
 
@@ -376,6 +384,7 @@ describe('段階的テンポアップ', () => {
   });
 
   it('ループで戻るたびに数え、範囲や速度を変えたら数え直す。別の動画では止まる', async () => {
+    speedList.set(rates);
     rampEverySetting.set('2');
     rampTargetSetting.set('1');
     const { c, yt, tick } = await start();
@@ -408,5 +417,46 @@ describe('段階的テンポアップ', () => {
     c.open(V2);
     expect(ramp.store.get().on).toBe(false);
     rampEverySetting.set('2');
+    speedList.reset();
+  });
+
+  it('目標が選択肢から消されたら、それ以下でいちばん速い選択肢にする', () => {
+    expect(resolveTarget(1, [0.5, 0.9, 1, 1.5])).toBe(1);
+    expect(resolveTarget(1, [0.5, 0.9, 1.5])).toBe(0.9);
+    expect(resolveTarget(0.3, [0.5, 0.9])).toBe(0.5);
+  });
+});
+
+describe('速度の選択肢', () => {
+  it('0.25〜2の0.05刻みだけを受け付ける', () => {
+    expect(normalizeRate(0.85)).toBe(0.85);
+    expect(normalizeRate(0.1 + 0.2)).toBe(0.3);
+    expect(normalizeRate(0.83)).toBeNull();
+    expect(normalizeRate(0.2)).toBeNull();
+    expect(normalizeRate(2.05)).toBeNull();
+    expect(normalizeRate(Number.NaN)).toBeNull();
+    expect(ALL_RATES).toHaveLength(36);
+    expect(ALL_RATES[0]).toBe('0.25');
+    expect(ALL_RATES.at(-1)).toBe('2');
+  });
+
+  it('保存した文字列を、小さい順・重なりなしの一覧にする。壊れていれば初期値', () => {
+    expect(parseRates(null)).toBe(DEFAULT_RATES);
+    expect(parseRates('1,0.9,0.9,0.5')).toEqual([0.5, 0.9, 1]);
+    expect(parseRates('1,abc')).toBe(DEFAULT_RATES);
+    expect(parseRates('1')).toBe(DEFAULT_RATES);
+  });
+
+  it('初期値と同じなら保存しない。−／＋ は選択肢の中で動き、端では false', async () => {
+    speedList.set([1, 0.9, 0.5]);
+    expect(localStorage.getItem('tabtube.speeds.v1')).toBe('0.5,0.9,1');
+    expect(speedList.get()).toEqual([0.5, 0.9, 1]);
+    const { c } = await start();
+    expect(c.stepRate(-1)).toBe(true);
+    expect(c.store.get().rate).toBe(0.9);
+    c.setRate(0.5);
+    expect(c.stepRate(-1)).toBe(false);
+    speedList.set([...DEFAULT_RATES]);
+    expect(localStorage.getItem('tabtube.speeds.v1')).toBeNull();
   });
 });

@@ -1,14 +1,23 @@
 import { createStore, useStore, type Store } from '../store';
 import { createStoredValue } from '../stored-value';
 import { nextRate, player, type PlayerController, type PlayerState } from './controller';
+import { ALL_RATES, speedList } from './speed-list';
 
 /** 何周ごとに上げるか */
 export const RAMP_EVERY = ['1', '2', '3', '4', '5'] as const;
-/** どこまで上げるか */
-export const RAMP_TARGETS = ['0.75', '1', '1.25', '1.5', '2'] as const;
 
 export const rampEverySetting = createStoredValue('tabtube.ramp.every.v1', RAMP_EVERY, '2');
-export const rampTargetSetting = createStoredValue('tabtube.ramp.target.v1', RAMP_TARGETS, '1');
+/** どこまで上げるか。速度の選択肢から選ぶ */
+export const rampTargetSetting = createStoredValue('tabtube.ramp.target.v1', ALL_RATES, '1');
+
+/**
+ * 実際に使う目標。選択肢から消された速度なら、それ以下でいちばん速い選択肢にする
+ * （なければいちばん遅い選択肢）
+ */
+export function resolveTarget(target: number, rates: readonly number[]): number {
+  if (rates.includes(target)) return target;
+  return rates.findLast((rate) => rate <= target) ?? rates[0] ?? target;
+}
 
 export interface RampState {
   on: boolean;
@@ -22,7 +31,7 @@ const keyOf = ({ youtubeId, a, b, rate }: Loop) => `${youtubeId}|${a}|${b}|${rat
 
 /**
  * 1周したときの次の状態。速度を上げるなら rate に入れる。
- * YouTube が選べる速度（rates）の中で1段階ずつ上げ、目標（target）は越えない
+ * 速度の選択肢（rates）の中で1段階ずつ上げ、目標（target）は越えない
  */
 export function rampStep(input: {
   laps: number;
@@ -61,8 +70,8 @@ export function createTempoRamp(controller: PlayerController) {
       laps,
       every: Number(rampEverySetting.get()),
       rate: state.rate,
-      rates: state.availableRates,
-      target: Number(rampTargetSetting.get()),
+      rates: speedList.get(),
+      target: resolveTarget(Number(rampTargetSetting.get()), speedList.get()),
     });
     if (step.rate !== null) controller.setRate(step.rate);
     key = keyOf(controller.store.get());
