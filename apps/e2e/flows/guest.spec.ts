@@ -62,9 +62,15 @@ test('段階的テンポアップをオンにすると、ループのたびに�
 test('ツールタブでプリロールを使うと、ループは A点の少し前へ戻る', async ({ page }) => {
   await openPlayer(page);
   await page.getByRole('tab', { name: 'ツール' }).click();
-  const preroll = page.getByRole('region', { name: 'プリロール' });
-  await preroll.getByRole('switch', { name: 'プリロール' }).click();
-  await preroll.getByLabel('A点の何秒前から').selectOption('1');
+  // ボタンを押すとオンになり、何秒前からを選ぶ欄が出る
+  const button = page.getByRole('button', { name: /^プリロール/ });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page
+    .getByRole('region', { name: 'プリロール' })
+    .getByLabel('A点の何秒前から')
+    .selectOption('1');
+  await expect(button).toContainText('1秒前から');
 
   await page.getByRole('button', { name: '再生', exact: true }).click();
   await page.waitForFunction(() => Reflect.get(window, 'fakeYouTube').getCurrentTime() > 2.5);
@@ -120,12 +126,13 @@ test('ツールタブのチューナーで、マイクの音の高さを測る',
   });
   await openPlayer(page);
   await page.getByRole('tab', { name: 'ツール' }).click();
-  const tuner = page.getByRole('region', { name: 'チューナー' });
-  await tuner.getByRole('button', { name: 'マイクで測る' }).click();
+  // ボタンを押すと窓が開き、そのまま測り始める
+  await page.getByRole('button', { name: /^チューナー/ }).click();
+  const tuner = page.getByRole('dialog', { name: 'チューナー' });
   await expect(tuner.getByText('合っています', { exact: true })).toBeVisible();
   await expect(tuner.getByText('110.0 Hz')).toBeVisible();
-  await tuner.getByRole('button', { name: '止める' }).click();
-  await expect(tuner.getByRole('button', { name: 'マイクで測る' })).toBeVisible();
+  await tuner.getByRole('button', { name: '終了' }).click();
+  await expect(tuner).toHaveCount(0);
 });
 
 test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({
