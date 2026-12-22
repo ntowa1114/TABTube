@@ -33,7 +33,7 @@
 | A-08 | 再取得ジョブは25日より古いものを毎日 | 規約の30日に余裕を持たせる |
 | A-09 | ローカルの API 開発は dev 環境の DynamoDB を使い、テストは DynamoDB Local（Docker がなければ `aws-sdk-client-mock`） | 個人開発で環境を増やしすぎないため。Docker の有無を P1-3 で確認する |
 | A-10 | CSP の `script-src` に `'unsafe-inline'` を入れる | Next.js の静的書き出しはページごとにインラインスクリプト（RSC のデータ）を埋め込む。ハッシュを列挙すると CloudFront のヘッダーの長さの上限を超える。XSS 対策は、React のエスケープ、`dangerouslySetInnerHTML` を使わないこと、`frame-ancestors 'none'`・`object-src 'none'`・`base-uri 'self'` で補う（12/18） |
-| A-11 | WAF は入れない（当面） | 無料プランでは CloudFront の定額プラン（WAF 込み）が使えず、WAF 単体は月 $5 以上かかる。流量制限は API Gateway のスロットリング（20 req/s）と YouTube 検索の1人1日10回で代える。有料プランに切り替えたら定額プランで WAF を付ける（12/18） |
+| A-11 | WAF は入れない（当面） | 無料プランでは CloudFront の定額プラン（WAF 込み）が使えず、WAF 単体は月 $5 以上かかる。流量制限は API Gateway のスロットリング（20 req/s）と YouTube 検索の1人1日10回で代える。有料プランに切り替えたら定額プランで WAF を付ける（12/18）。**切り替えの準備（12/22）**：定額プランの無料・Pro は、自分で作るキャッシュ・レスポンスヘッダー・オリジンリクエストのポリシーを使えず、WAF の Web ACL が必須。ヘッダーは AWS の `SecurityHeadersPolicy` と応答時の CloudFront Function、キャッシュは `CachingOptimized` に替えた。WAF（CloudFront 用は us-east-1 に作る）は、無料プランのアカウントでは us-east-1 が使えないため、有料プランに切り替えてから足す。プランは dev・prod とも無料（$0）で始め、ログが要るか上限を続けて超えたら prod だけ Pro にする |
 | A-12 | CloudFront の 404 ページはディストリビューション全体に効くので、API の 404 も本文が HTML になる | フロントの API クライアントは、404 を本文に関係なく `not_found` として扱う。API は 403 を使わない（12/18） |
 | A-13 | 未ログインのトップ（S-00）にも、検索窓の下に人気・新着の動画を並べる。ログインは案内だけにする | ユーザーの指示（12/19）。ログインなしで検索・練習できるので、最初の画面からすぐに曲を選べるようにする |
 | A-14 | YouTube で「子ども向け」に設定された動画は登録できない動画として扱う。登録時と再取得（25日ごと）に `status.madeForKids` で判定する | YouTube の規約（III.E.4.j）が、子ども向けの動画では利用者の記録を止めることを求めている。公開中の2,789本に該当がなく（12/19 に確認）、記録を止めて再生する仕組みを作るより簡単で確実 |

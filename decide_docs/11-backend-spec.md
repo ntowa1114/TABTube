@@ -61,8 +61,8 @@ TABTube/
 
 - **URL書き換え（CloudFront Function、viewer-request）**：`/home` → `/home/index.html` のように、拡張子のないパスに `/index.html` を足す（Next.js は `trailingSlash: true` で書き出す）。`/api/*` と `/catalog/*` は対象外
 - **存在しないパス**：S3 の 403/404 を `/404/index.html`（ステータス404）で返す
-- **セキュリティヘッダー（レスポンスヘッダーポリシー）**：`Content-Security-Policy`（`frame-src https://www.youtube.com https://www.youtube-nocookie.com`、`img-src 'self' https://i.ytimg.com https://*.googleusercontent.com data:`、`connect-src 'self' https://{cognito-domain}`、`script-src 'self' https://www.youtube.com https://s.ytimg.com`）、HSTS、`X-Content-Type-Options`、`Referrer-Policy: strict-origin-when-cross-origin`
-- **キャッシュ**：HTML は短く（60秒）、`/_next/static/*` は1年（immutable）、`/catalog/catalog.*.json` は1年、`/catalog/manifest.json` は60秒、`/api/*` はキャッシュしない
+- **セキュリティヘッダー**：CloudFront の定額プラン（無料・Pro）は自分で作るレスポンスヘッダーポリシーを使えないので（#56）、AWS が用意した `SecurityHeadersPolicy`（HSTS、`X-Content-Type-Options`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: strict-origin-when-cross-origin`。エラーの応答にも付く）と、応答時の CloudFront Function（`tabtube-{stage}-headers`。CSP と、リリース前の `X-Robots-Tag: noindex`）で付ける。関数はオリジンが400以上を返したときは動かないので、404 ページと API のエラーには CSP が付かない。CSP：`Content-Security-Policy`（`frame-src https://www.youtube.com https://www.youtube-nocookie.com`、`img-src 'self' https://i.ytimg.com https://*.googleusercontent.com data:`、`connect-src 'self' https://{cognito-domain}`、`script-src 'self' https://www.youtube.com https://s.ytimg.com`）
+- **キャッシュ**：AWS が用意した `CachingOptimized`（オブジェクトの `Cache-Control` に従う）と、`/api/*` は `CachingDisabled`。自分で作るキャッシュポリシーは定額プランで使えない。HTML は短く（60秒）、`/_next/static/*` は1年（immutable）、`/catalog/catalog.*.json` は1年、`/catalog/manifest.json` は60秒、`/api/*` はキャッシュしない
 - **管理画面**：`apps/admin` を Web と同じバケットの `/{TABTUBE_ADMIN_PATH}/` に置く。パスは GitHub のシークレットで渡し、リポジトリには書かない。なければ配置しない
 - **WAF**：IPごとのレート制限（例：5分で1,000回、`/api/v1/youtube/*` は5分で50回）。管理画面パスのIP制限は任意（[90](90-open-decisions.md)）
 
