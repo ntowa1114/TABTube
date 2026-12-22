@@ -258,18 +258,34 @@ describe('WebStack', () => {
   const t = template('tabtube-dev-web');
 
   it('リリースするまでは、検索結果に出さない', () => {
-    const noindex = {
-      ResponseHeadersPolicyConfig: Match.objectLike({
-        CustomHeadersConfig: {
-          Items: [{ Header: 'X-Robots-Tag', Value: 'noindex', Override: true }],
-        },
-      }),
-    };
-    const policy = 'AWS::CloudFront::ResponseHeadersPolicy';
+    const code = (tpl: Template) =>
+      JSON.stringify(
+        Object.values(tpl.findResources('AWS::CloudFront::Function')).map(
+          (r) => (r as { Properties: { FunctionCode: unknown } }).Properties.FunctionCode,
+        ),
+      );
     const prod = (context = {}) => template('tabtube-prod-web', { stage: 'prod', ...context });
-    t.hasResourceProperties(policy, noindex);
-    prod().hasResourceProperties(policy, noindex);
-    prod({ 'searchable:prod': true }).resourcePropertiesCountIs(policy, noindex, 0);
+    expect(code(t)).toContain('content-security-policy');
+    expect(code(t)).toContain('x-robots-tag');
+    expect(code(prod())).toContain('x-robots-tag');
+    expect(code(prod({ 'searchable:prod': true }))).not.toContain('x-robots-tag');
+  });
+
+  it('定額プランで使えない、自分で作るヘッダー・キャッシュの設定を使わない（#56）', () => {
+    t.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0);
+    t.resourceCountIs('AWS::CloudFront::CachePolicy', 0);
+    t.resourceCountIs('AWS::CloudFront::OriginRequestPolicy', 0);
+    // CSP と noindex は、すべての振り分けで応答時の関数が付ける
+    const response = Match.arrayWith([Match.objectLike({ EventType: 'viewer-response' })]);
+    t.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        DefaultCacheBehavior: Match.objectLike({ FunctionAssociations: response }),
+        CacheBehaviors: [
+          Match.objectLike({ FunctionAssociations: response }),
+          Match.objectLike({ FunctionAssociations: response }),
+        ],
+      }),
+    });
   });
 
   it('/api/* と /catalog/* の振り分け、URL の書き換え', () => {
@@ -282,7 +298,9 @@ describe('WebStack', () => {
         ]),
         DefaultCacheBehavior: Match.objectLike({
           ViewerProtocolPolicy: 'redirect-to-https',
-          FunctionAssociations: [Match.objectLike({ EventType: 'viewer-request' })],
+          FunctionAssociations: Match.arrayWith([
+            Match.objectLike({ EventType: 'viewer-request' }),
+          ]),
         }),
         CustomErrorResponses: [
           {

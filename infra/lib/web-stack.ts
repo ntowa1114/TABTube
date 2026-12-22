@@ -90,39 +90,32 @@ function handler(event) {
 }`),
     });
 
-    const headers = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
-      responseHeadersPolicyName: `tabtube-${props.stage}-security`,
-      securityHeadersBehavior: {
-        contentSecurityPolicy: {
-          contentSecurityPolicy: buildCsp(props.authDomain, this.region),
-          override: true,
-        },
-        strictTransportSecurity: {
-          accessControlMaxAge: Duration.days(365),
-          includeSubdomains: true,
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-      },
-      customHeadersBehavior: props.searchable
-        ? undefined
-        : { customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex', override: true }] },
+    // CloudFront の定額プラン（無料・Pro）は、自分で作るヘッダーやキャッシュの設定を使えない（#56）。
+    // HSTS などは AWS の用意したヘッダー設定で付け（エラーの応答にも付く）、CSP と noindex は関数で足す。
+    // 関数はオリジンが 400 以上を返したときは動かないので、404 ページなどには CSP が付かない
+    const headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS;
+    const extraHeaders: Record<string, string> = {
+      'content-security-policy': buildCsp(props.authDomain, this.region),
+      ...(props.searchable ? {} : { 'x-robots-tag': 'noindex' }),
+    };
+    const addHeaders = new cloudfront.Function(this, 'HeadersFunction', {
+      functionName: `tabtube-${props.stage}-headers`,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+var HEADERS = ${JSON.stringify(extraHeaders)};
+function handler(event) {
+  var headers = event.response.headers;
+  for (var name in HEADERS) headers[name] = { value: HEADERS[name] };
+  return event.response;
+}`),
     });
+    const responseFunction = {
+      function: addHeaders,
+      eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
+    };
 
-    // オブジェクトの Cache-Control（アップロード時に設定）に従う。なければ60秒
-    const staticCache = new cloudfront.CachePolicy(this, 'StaticCache', {
-      cachePolicyName: `tabtube-${props.stage}-static`,
-      defaultTtl: Duration.seconds(60),
-      minTtl: Duration.seconds(0),
-      maxTtl: Duration.days(365),
-      enableAcceptEncodingGzip: true,
-      enableAcceptEncodingBrotli: true,
-    });
+    // オブジェクトの Cache-Control（アップロード時に必ず付ける）に従う。AWS の用意した設定を使う
+    const staticCache = cloudfront.CachePolicy.CACHING_OPTIMIZED;
 
     const siteOrigin = origins.S3BucketOrigin.withOriginAccessControl(siteBucket);
     const apiOrigin = new origins.HttpOrigin(
@@ -143,6 +136,7 @@ function handler(event) {
         compress: true,
         functionAssociations: [
           { function: rewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+          responseFunction,
         ],
       },
       additionalBehaviors: {
@@ -153,6 +147,7 @@ function handler(event) {
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
           responseHeadersPolicy: headers,
+          functionAssociations: [responseFunction],
         },
         '/catalog/*': {
           // 読み取りの許可は DataStack 側で付けている（循環参照を避けるため名前で取り込む）
@@ -163,6 +158,7 @@ function handler(event) {
           cachePolicy: staticCache,
           responseHeadersPolicy: headers,
           compress: true,
+          functionAssociations: [responseFunction],
         },
       },
       // S3 に無いパスは 404 ページを 404 で返す。ディストリビューション全体に効くので、API の 404 も
