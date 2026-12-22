@@ -59,6 +59,7 @@ TABTube/
 
 ### CloudFront
 
+- **独自ドメイン**（#52）：prod は `tab-tube.com`（Route 53 で取得。プライバシー保護・自動更新はオン）。`www.tab-tube.com` は同じ関数で `tab-tube.com` へ301で転送する。dev は CloudFront の URL のまま。`cdk.json` の context `domain:{stage}`（`name` と `hostedZoneId`）があれば、証明書（us-east-1。東京から ACM の API を呼ぶ `DnsValidatedCertificate`）、CloudFront の別名、Route 53 の A・AAAA を作る。Google の OAuth の戻り先は Cognito のドメインなので、ドメインを変えても Google 側の設定は要らない。Cognito の戻り先には `webOrigins:prod` に足す
 - **URL書き換え（CloudFront Function、viewer-request）**：`/home` → `/home/index.html` のように、拡張子のないパスに `/index.html` を足す（Next.js は `trailingSlash: true` で書き出す）。`/api/*` と `/catalog/*` は対象外
 - **存在しないパス**：S3 の 403/404 を `/404/index.html`（ステータス404）で返す
 - **セキュリティヘッダー**：CloudFront の定額プラン（無料・Pro）は自分で作るレスポンスヘッダーポリシーを使えないので（#56）、AWS が用意した `SecurityHeadersPolicy`（HSTS、`X-Content-Type-Options`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: strict-origin-when-cross-origin`。エラーの応答にも付く）と、応答時の CloudFront Function（`tabtube-{stage}-headers`。CSP と、リリース前の `X-Robots-Tag: noindex`）で付ける。関数はオリジンが400以上を返したときは動かないので、404 ページと API のエラーには CSP が付かない。CSP：`Content-Security-Policy`（`frame-src https://www.youtube.com https://www.youtube-nocookie.com`、`img-src 'self' https://i.ytimg.com https://*.googleusercontent.com data:`、`connect-src 'self' https://{cognito-domain}`、`script-src 'self' https://www.youtube.com https://s.ytimg.com`）

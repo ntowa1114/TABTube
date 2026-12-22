@@ -331,6 +331,40 @@ describe('WebStack', () => {
     });
   });
 
+  it('独自ドメイン：証明書（us-east-1）、別名、www と www なしの DNS（#52）', () => {
+    const prod = template('tabtube-prod-web', {
+      stage: 'prod',
+      'domain:prod': { name: 'example.com', hostedZoneId: 'Z0000000000000' },
+    });
+    prod.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        Aliases: ['example.com', 'www.example.com'],
+        ViewerCertificate: Match.objectLike({ SslSupportMethod: 'sni-only' }),
+      }),
+    });
+    prod.hasResourceProperties('AWS::CloudFormation::CustomResource', {
+      DomainName: 'example.com',
+      SubjectAlternativeNames: ['www.example.com'],
+      Region: 'us-east-1',
+      HostedZoneId: 'Z0000000000000',
+    });
+    prod.resourceCountIs('AWS::Route53::RecordSet', 4);
+    prod.hasResourceProperties('AWS::Route53::RecordSet', {
+      Name: 'www.example.com.',
+      Type: 'AAAA',
+    });
+    // ドメインがなければ、別名も DNS も作らない
+    t.resourceCountIs('AWS::Route53::RecordSet', 0);
+    const config = t.findResources('AWS::CloudFront::Distribution');
+    expect(JSON.stringify(config)).not.toContain('Aliases');
+  });
+
+  it('www は www なしへ転送する', () => {
+    const code = JSON.stringify(t.findResources('AWS::CloudFront::Function'));
+    expect(code).toContain("host.indexOf('www.') === 0");
+    expect(code).toContain('statusCode: 301');
+  });
+
   it('CSP に YouTube の埋め込みと Cognito を許可', () => {
     const csp = buildCsp('tabtube-dev.auth.ap-northeast-1.amazoncognito.com', 'ap-northeast-1');
     expect(csp).toContain('frame-src https://www.youtube.com https://www.youtube-nocookie.com');

@@ -11,9 +11,12 @@ import {
   type StackProps,
 } from 'aws-cdk-lib';
 import type * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
@@ -28,6 +31,11 @@ export interface WebStackProps extends StackProps {
   catalogBucket: s3.IBucket;
   /** マネージドログインのドメイン（CSP の connect-src に入れる） */
   authDomain: string;
+  /**
+   * 独自ドメイン（#52）。Route 53 で買うと自動で作られるホストゾーンを使う。
+   * www は付けず、www.{name} は {name} へ転送する
+   */
+  domain?: { name: string; hostedZoneId: string };
   /** 検索エンジンに載せるか。リリースするまでは載せない */
   searchable?: boolean;
   /** apps/web の書き出し先。存在しなければ Web のファイルは配置しない（synth のテスト用） */
@@ -81,6 +89,18 @@ export class WebStack extends Stack {
       code: cloudfront.FunctionCode.fromInline(`
 function handler(event) {
   var request = event.request;
+  var host = request.headers.host ? request.headers.host.value : '';
+  // www.{ドメイン} は、www なしへ転送する
+  if (host.indexOf('www.') === 0) {
+    var query = [];
+    for (var key in request.querystring) {
+      var q = request.querystring[key];
+      var values = q.multiValue ? q.multiValue : [q];
+      for (var i = 0; i < values.length; i++) query.push(key + '=' + values[i].value);
+    }
+    var location = 'https://' + host.slice(4) + request.uri + (query.length ? '?' + query.join('&') : '');
+    return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: location } } };
+  }
   var uri = request.uri;
   if (uri.endsWith('/')) {
     request.uri = uri + 'index.html';
@@ -124,12 +144,35 @@ function handler(event) {
       { protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY },
     );
 
+    // 独自ドメイン（#52）。CloudFront の証明書は us-east-1 に置く決まりだが、このアカウントは
+    // 東京以外で CloudFormation を使えないので、東京から ACM の API を呼ぶ仕組みで作る
+    const { domain } = props;
+    const zone =
+      domain &&
+      route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
+        hostedZoneId: domain.hostedZoneId,
+        zoneName: domain.name,
+      });
+    const domainNames = domain ? [domain.name, `www.${domain.name}`] : undefined;
+    const certificate =
+      domain && zone
+        ? new acm.DnsValidatedCertificate(this, 'Certificate', {
+            domainName: domain.name,
+            subjectAlternativeNames: [`www.${domain.name}`],
+            hostedZone: zone,
+            region: 'us-east-1',
+            cleanupRoute53Records: true,
+          })
+        : undefined;
+
     // 定額プランは WAF が必須。IP ごとの回数制限を付ける（#56）
     const webAcl = new CloudFrontWebAcl(this, 'WebAcl', { stage: props.stage });
 
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       comment: `tabtube-${props.stage}`,
       webAclId: webAcl.arn,
+      domainNames,
+      certificate,
       defaultRootObject: 'index.html',
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       // 定額プランに登録すると全世界のエッジ（All）になる。料金は変わらないので合わせる（#56）
@@ -246,6 +289,18 @@ function handler(event) {
       Annotations.of(this).addWarning(
         `${outDir} がないので Web のファイルを配置しません（pnpm --filter @tabtube/web build を先に実行）`,
       );
+    }
+
+    // ドメインと www を CloudFront に向ける（IPv4 と IPv6）
+    if (zone && domainNames) {
+      const target = route53.RecordTarget.fromAlias(
+        new route53Targets.CloudFrontTarget(this.distribution),
+      );
+      domainNames.forEach((recordName, i) => {
+        new route53.ARecord(this, `AliasA${i}`, { zone, recordName, target });
+        new route53.AaaaRecord(this, `AliasAaaa${i}`, { zone, recordName, target });
+      });
+      new CfnOutput(this, 'SiteUrl', { value: `https://${domainNames[0]}` });
     }
 
     new CfnOutput(this, 'WebUrl', {

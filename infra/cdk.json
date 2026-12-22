@@ -8,7 +8,11 @@
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/core:target-partitions": ["aws"],
     "webOrigins:dev": ["https://d240ihcm29k1dn.cloudfront.net"],
-    "webOrigins:prod": ["https://dcamz6dow4ksc.cloudfront.net"],
-    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+    "webOrigins:prod": ["https://tab-tube.com", "https://dcamz6dow4ksc.cloudfront.net"],
+    "@aws-cdk/core:defaultCrossStackReferences": "strong",
+    "domain:prod": {
+      "name": "tab-tube.com",
+      "hostedZoneId": "Z05851491MOF3L5F7OEV9"
+    }
   }
 }
