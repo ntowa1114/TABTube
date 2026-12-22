@@ -105,6 +105,29 @@ test('速度は0.05刻みの選択肢で動き、端では設定の案内を1回
   await expect(slower).toBeDisabled();
 });
 
+test('ツールタブのチューナーで、マイクの音の高さを測る', async ({ page }) => {
+  // マイクの代わりに、110Hz（A2）の音を流す
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      tone.frequency.value = 110;
+      const out = context.createMediaStreamDestination();
+      tone.connect(out);
+      tone.start();
+      return out.stream;
+    };
+  });
+  await openPlayer(page);
+  await page.getByRole('tab', { name: 'ツール' }).click();
+  const tuner = page.getByRole('region', { name: 'チューナー' });
+  await tuner.getByRole('button', { name: 'マイクで測る' }).click();
+  await expect(tuner.getByText('合っています', { exact: true })).toBeVisible();
+  await expect(tuner.getByText('110.0 Hz')).toBeVisible();
+  await tuner.getByRole('button', { name: '止める' }).click();
+  await expect(tuner.getByRole('button', { name: 'マイクで測る' })).toBeVisible();
+});
+
 test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({
   page,
   isMobile,
