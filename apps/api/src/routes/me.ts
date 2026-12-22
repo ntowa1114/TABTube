@@ -1,9 +1,11 @@
+import { putSettingsSchema } from '@tabtube/shared';
 import { Hono } from 'hono';
 import { requireUser, type AppEnv } from '../auth';
 import { deleteAccount } from '../services/account';
 import { listUploads } from '../services/library';
 import { findVideoInPlaylists, listMyPlaylists } from '../services/playlists';
-import { youtubeIdParam } from '../validate';
+import { getSettings, putSettings } from '../services/settings';
+import { body, youtubeIdParam } from '../validate';
 
 /**
  * 名前とアイコンはアクセストークンに入っていないので、フロントが IDトークンから読む（90 の A-04）。
@@ -27,4 +29,12 @@ export const meRoutes = new Hono<AppEnv>()
   })
   .get('/uploads', requireUser, async (c) => {
     return c.json({ items: await listUploads(c.var.deps, c.var.user!) });
+  })
+  // 設定（ログイン中だけアカウントに置く。ゲストはブラウザだけ）
+  .get('/settings', requireUser, async (c) => {
+    return c.json(await getSettings(c.var.deps, c.var.user!));
+  })
+  .put('/settings', requireUser, body(putSettingsSchema), async (c) => {
+    const { settings } = c.req.valid('json');
+    return c.json(await putSettings(c.var.deps, c.var.user!, settings));
   });

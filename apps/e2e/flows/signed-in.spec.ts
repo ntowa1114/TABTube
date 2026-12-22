@@ -110,3 +110,22 @@ test('設定で速度の選択肢を変えると、プレイヤーの −／＋ 
       .toBe(rate);
   }
 });
+
+test('ログイン中は、アカウントの設定を端末に写し、変えたらアカウントへ送る', async ({
+  page,
+  api,
+}) => {
+  api.on('GET /me/settings', () => ({
+    settings: { 'tabtube.speeds.v1': '0.5,1' },
+    updatedAt: '2026-12-22T00:00:00.000Z',
+  }));
+  api.on('PUT /me/settings', () => ({ updatedAt: '2026-12-22T00:00:01.000Z' }));
+  await page.goto('/me/settings/');
+  const speeds = page.getByRole('region', { name: '速度の選択肢' });
+  await expect(speeds.getByRole('listitem')).toHaveText(['0.5×', '1×']);
+  await speeds.getByLabel('追加する速度').fill('0.8');
+  await speeds.getByRole('button', { name: '追加' }).click();
+  await expect
+    .poll(() => api.sent.filter((s) => s.key === 'PUT /me/settings').map((s) => s.body))
+    .toContainEqual({ settings: { 'tabtube.speeds.v1': '0.5,0.8,1' } });
+});

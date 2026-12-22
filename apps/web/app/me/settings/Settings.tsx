@@ -44,13 +44,16 @@ const t = copy.settings;
 
 /** S-07 設定 */
 export function Settings() {
-  const { signOut } = useAuth();
+  const { status, signIn, signOut } = useAuth();
   const [leaving, setLeaving] = useState(false);
   const [open, setOpen] = useState<'shortcuts' | 'delete' | null>(null);
   const close = () => setOpen(null);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeading title={copy.titles.settings} description={t.description} />
+      <PageHeading
+        title={copy.titles.settings}
+        description={status === 'signedIn' ? t.descriptionSynced : t.descriptionLocal}
+      />
       <Card title={t.display}>
         <Choice legend={t.theme} options={THEMES} labels={t.themes} store={themeSetting} />
         <Choice legend={t.motion} options={MOTIONS} labels={t.motions} store={motionSetting} />
@@ -58,27 +61,42 @@ export function Settings() {
       <Card title={t.playback}>
         <SpeedListEditor />
       </Card>
-      <Card title={t.account}>
-        <div className="flex flex-col items-start gap-3">
-          <Button variant="secondary" icon={Keyboard} onClick={() => setOpen('shortcuts')}>
-            {copy.shortcuts.title}
-          </Button>
-          <Button
-            variant="secondary"
-            icon={LogOut}
-            loading={leaving}
-            onClick={() => {
-              setLeaving(true);
-              signOut().catch(() => setLeaving(false));
-            }}
-          >
-            {t.logout}
-          </Button>
-          <Button variant="danger" icon={Trash2} onClick={() => setOpen('delete')}>
-            {t.deleteAccount}
-          </Button>
-        </div>
-      </Card>
+      {status === 'guest' && (
+        <Card title={t.account}>
+          <p className="text-body text-muted">{t.loginToSync}</p>
+          <div className="flex flex-col items-start gap-3">
+            <Button variant="secondary" icon={Keyboard} onClick={() => setOpen('shortcuts')}>
+              {copy.shortcuts.title}
+            </Button>
+            <Button variant="primary" onClick={() => void signIn().catch(() => undefined)}>
+              {copy.nav.login}
+            </Button>
+          </div>
+        </Card>
+      )}
+      {status === 'signedIn' && (
+        <Card title={t.account}>
+          <div className="flex flex-col items-start gap-3">
+            <Button variant="secondary" icon={Keyboard} onClick={() => setOpen('shortcuts')}>
+              {copy.shortcuts.title}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={LogOut}
+              loading={leaving}
+              onClick={() => {
+                setLeaving(true);
+                signOut().catch(() => setLeaving(false));
+              }}
+            >
+              {t.logout}
+            </Button>
+            <Button variant="danger" icon={Trash2} onClick={() => setOpen('delete')}>
+              {t.deleteAccount}
+            </Button>
+          </div>
+        </Card>
+      )}
       {open === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {open === 'delete' && <DeleteAccountDialog onClose={close} />}
     </div>

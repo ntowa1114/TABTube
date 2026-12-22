@@ -23,10 +23,21 @@ export function UserMenu({ menu = false }: { menu?: boolean }) {
   const [open, setOpen] = useState(false);
   if (status === 'loading') return <div aria-hidden className="size-7 rounded-pill bg-border" />;
   if (status === 'guest') {
+    // 表示と再生の設定はゲストでも変えられる（#72）
     return (
-      <Button variant="secondary" size="sm" onClick={() => void signIn().catch(() => undefined)}>
-        {copy.nav.login}
-      </Button>
+      <>
+        <Link
+          href="/me/settings/"
+          aria-label={copy.titles.settings}
+          title={copy.titles.settings}
+          className={`${shape} size-8 text-muted hover:bg-surface hover:text-fg`}
+        >
+          <Settings size={18} aria-hidden />
+        </Link>
+        <Button variant="secondary" size="sm" onClick={() => void signIn().catch(() => undefined)}>
+          {copy.nav.login}
+        </Button>
+      </>
     );
   }
   const icon = user.picture ? (
