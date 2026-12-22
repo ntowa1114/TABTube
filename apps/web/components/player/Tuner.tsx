@@ -155,7 +155,6 @@ export function TunerDialog({
             </li>
           ))}
         </ol>
-        <p className="text-center text-meta text-muted">{t.tunerPrivacy}</p>
       </div>
     </Dialog>
   );
