@@ -18,6 +18,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
 import type { Stage } from './config';
+import { CloudFrontWebAcl } from './web-acl';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -123,8 +124,12 @@ function handler(event) {
       { protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY },
     );
 
+    // 定額プランは WAF が必須。IP ごとの回数制限を付ける（#56）
+    const webAcl = new CloudFrontWebAcl(this, 'WebAcl', { stage: props.stage });
+
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       comment: `tabtube-${props.stage}`,
+      webAclId: webAcl.arn,
       defaultRootObject: 'index.html',
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_200,

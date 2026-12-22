@@ -314,6 +314,26 @@ describe('WebStack', () => {
     });
   });
 
+  it('WAF：IP ごとの回数制限を付けた Web ACL を、ディストリビューションに付ける（#56）', () => {
+    const [id, acl] = Object.entries(t.findResources('Custom::CloudFrontWebAcl'))[0]!;
+    const config = JSON.parse((acl as { Properties: { Config: string } }).Properties.Config);
+    expect(config.name).toBe('tabtube-dev');
+    expect(config.rules).toHaveLength(2);
+    expect(config.rules.map((r: { Name: string }) => r.Name)).toEqual([
+      'rate-all',
+      'rate-youtube-search',
+    ]);
+    expect(config.rules[0].Statement.RateBasedStatement.Limit).toBe(1000);
+    expect(config.rules[1].Statement.RateBasedStatement.Limit).toBe(50);
+    expect(
+      config.rules[1].Statement.RateBasedStatement.ScopeDownStatement.ByteMatchStatement
+        .SearchString,
+    ).toBe('/api/v1/youtube/');
+    t.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ WebACLId: { 'Fn::GetAtt': [id, 'Arn'] } }),
+    });
+  });
+
   it('CSP に YouTube の埋め込みと Cognito を許可', () => {
     const csp = buildCsp('tabtube-dev.auth.ap-northeast-1.amazoncognito.com', 'ap-northeast-1');
     expect(csp).toContain('frame-src https://www.youtube.com https://www.youtube-nocookie.com');
