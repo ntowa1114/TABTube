@@ -6,14 +6,27 @@ import { Switch } from '@/components/ui/Switch';
 import { copy } from '@/lib/copy';
 import { PREROLL_SECONDS, prerollSecondsSetting, prerollSetting } from '@/lib/player/preroll';
 import { useStoredValue } from '@/lib/stored-value';
+import type { TunerInstrument } from '@/lib/tuner/pitch';
+import { Tuner } from './Tuner';
 
 const t = copy.player;
 
 /** 右の列の「ツール」。一時的に使う練習の道具を置く（A-21） */
-export function ToolsPanel({ disabled }: { disabled: boolean }) {
+export function ToolsPanel({
+  disabled,
+  instrument,
+  active,
+}: {
+  disabled: boolean;
+  /** チューナーの弦の並び */
+  instrument: TunerInstrument;
+  /** プレイヤーを開いているか（離れたらマイクを止める） */
+  active: boolean;
+}) {
   return (
     <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
       <Preroll disabled={disabled} />
+      <Tuner instrument={instrument} active={active} />
     </div>
   );
 }

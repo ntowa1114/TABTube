@@ -35,6 +35,7 @@ const sections: LegalSection[] = [
         <p>ログインして使うと、次の情報を保存します。</p>
         <ul>
           <li>お気に入り、プレイリスト、保存した区間とメモ</li>
+          <li>表示と再生の設定（テーマ、速度の選択肢など）</li>
           <li>再生履歴（最新50件の動画、日時、再生位置）</li>
           <li>登録した動画の情報と、それを登録したアカウント</li>
           <li>通報の理由と補足</li>
@@ -133,6 +134,18 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'microphone',
+    title: 'マイク',
+    body: (
+      <>
+        <p>
+          プレイヤーのチューナーを使うときだけ、ブラウザの許可を得てマイクを使います。音はお使いの端末の中で音の高さを測るためだけに使い、録音や保存はせず、TABTubeのサーバーを含む外部へ送ることもありません。
+        </p>
+        <p>チューナーを止めるか、プレイヤーを離れると、マイクの使用もやめます。</p>
+      </>
+    ),
+  },
+  {
     id: 'security',
     title: '情報の守り方',
     body: (
@@ -157,7 +170,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title={copy.titles.privacy}
-      updated="2026年12月19日"
+      updated="2026年12月22日"
       intro={<p>TABTubeが、どんな情報を集め、何に使い、どうすれば消せるかを説明します。</p>}
       sections={sections}
     />

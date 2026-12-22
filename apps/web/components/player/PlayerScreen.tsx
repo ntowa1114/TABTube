@@ -381,7 +381,11 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
                   <TempoRampDock loops={loops.data ?? []} disabled={unavailable} />
                 </>
               ) : (
-                <ToolsPanel disabled={unavailable} />
+                <ToolsPanel
+                  disabled={unavailable}
+                  instrument={instrument === 'bass' ? 'bass' : 'guitar'}
+                  active={active}
+                />
               )}
             </div>
           </div>
