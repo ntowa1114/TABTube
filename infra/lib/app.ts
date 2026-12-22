@@ -106,6 +106,9 @@ export function buildApp(options: BuildAppOptions = {}): App {
     httpApi: api.httpApi,
     catalogBucket: data.catalogBucket,
     authDomain: `tabtube-${stage}.auth.${REGION}.amazoncognito.com`,
+    // 独自ドメイン。cdk.json の context の "domain:{stage}"（name と hostedZoneId）
+    domain: app.node.tryGetContext(`domain:${stage}`) as
+      { name: string; hostedZoneId: string } | undefined,
     // リリースするときに、cdk.json の context へ "searchable:prod": true を足す
     searchable: app.node.tryGetContext(`searchable:${stage}`) === true,
     webOutDir: options.webOutDir,
