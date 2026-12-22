@@ -103,6 +103,8 @@ A 点と B 点を決めてループします。名前とメモを付けて区間
 
 ### アーキテクチャ
 
+<!-- TODO: docs/architecture.drawio から書き出した docs/architecture.drawio.svg に差し替える（そのあと下の Mermaid は消す） -->
+
 ```mermaid
 flowchart LR
   user([ブラウザ])
