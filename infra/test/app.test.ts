@@ -318,17 +318,10 @@ describe('WebStack', () => {
     const [id, acl] = Object.entries(t.findResources('Custom::CloudFrontWebAcl'))[0]!;
     const config = JSON.parse((acl as { Properties: { Config: string } }).Properties.Config);
     expect(config.name).toBe('tabtube-dev');
-    expect(config.rules).toHaveLength(2);
-    expect(config.rules.map((r: { Name: string }) => r.Name)).toEqual([
-      'rate-all',
-      'rate-youtube-search',
-    ]);
+    // 定額プランの無料で使える条件（IP ごとの回数制限）だけにする。バイトマッチは使えない
+    expect(config.rules.map((r: { Name: string }) => r.Name)).toEqual(['rate-all']);
     expect(config.rules[0].Statement.RateBasedStatement.Limit).toBe(1000);
-    expect(config.rules[1].Statement.RateBasedStatement.Limit).toBe(50);
-    expect(
-      config.rules[1].Statement.RateBasedStatement.ScopeDownStatement.ByteMatchStatement
-        .SearchString,
-    ).toBe('/api/v1/youtube/');
+    expect(JSON.stringify(config.rules)).not.toContain('ByteMatchStatement');
     t.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({ WebACLId: { 'Fn::GetAtt': [id, 'Arn'] } }),
     });

@@ -9,10 +9,12 @@ import type { Stage } from './config';
 import { repoRoot } from './node-function';
 
 /** IP ごとの回数制限（5分あたり）。11-backend-spec.md §2 の WAF */
-export const RATE_LIMITS = { all: 1000, youtubeSearch: 50 } as const;
+export const RATE_LIMITS = { all: 1000 } as const;
 
 /**
  * CloudFront 用の WAF のルール。定額プランの無料は5つまで（管理画面の IP 制限 #57 の分を空けておく）。
+ * 無料ではバイトマッチ（パスでの絞り込み）が使えないので、YouTube 検索だけの制限は付けない。
+ * YouTube 検索は、ログイン必須・1人1日10回・API Gateway の流量制限で守る
  * 形は WAFv2 の API（CreateWebACL の Rules）そのまま
  */
 export function webAclRules(stage: Stage) {
@@ -34,27 +36,6 @@ export function webAclRules(stage: Stage) {
         },
       },
       VisibilityConfig: visibility('rate-all'),
-    },
-    {
-      Name: 'rate-youtube-search',
-      Priority: 1,
-      Action: { Block: {} },
-      Statement: {
-        RateBasedStatement: {
-          Limit: RATE_LIMITS.youtubeSearch,
-          AggregateKeyType: 'IP',
-          EvaluationWindowSec: 300,
-          ScopeDownStatement: {
-            ByteMatchStatement: {
-              SearchString: '/api/v1/youtube/',
-              FieldToMatch: { UriPath: {} },
-              TextTransformations: [{ Priority: 0, Type: 'NONE' }],
-              PositionalConstraint: 'STARTS_WITH',
-            },
-          },
-        },
-      },
-      VisibilityConfig: visibility('rate-youtube-search'),
     },
   ];
 }
