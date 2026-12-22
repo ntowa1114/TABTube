@@ -322,6 +322,10 @@ describe('WebStack', () => {
     expect(config.rules.map((r: { Name: string }) => r.Name)).toEqual(['rate-all']);
     expect(config.rules[0].Statement.RateBasedStatement.Limit).toBe(1000);
     expect(JSON.stringify(config.rules)).not.toContain('ByteMatchStatement');
+    // 定額プランに登録すると All になるので、コードも合わせておく（ずれると次のデプロイで戻そうとする）
+    t.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ PriceClass: 'PriceClass_All' }),
+    });
     t.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({ WebACLId: { 'Fn::GetAtt': [id, 'Arn'] } }),
     });
