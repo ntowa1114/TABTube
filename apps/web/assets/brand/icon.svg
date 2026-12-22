@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    
+    <mask id="cutout-mask">
+      
+      <rect width="1024" height="1024" fill="white" />
+
+      
+      <g fill="black">
+        <rect x="120" y="346" width="784" height="16" />
+        <rect x="120" y="405" width="784" height="16" />
+        <rect x="120" y="464" width="784" height="16" />
+        <rect x="120" y="523" width="784" height="16" />
+        <rect x="120" y="582" width="784" height="16" />
+        <rect x="120" y="641" width="784" height="16" />
+      </g>
+
+      
+      <path d="M 412 315
+               L 682 478
+               Q 714 497 682 516
+               L 412 679
+               Q 380 698 380 660
+               L 380 334
+               Q 380 296 412 315 Z" fill="black" stroke="black" stroke-width="28" stroke-linejoin="round" />
+
+      
+      <path d="M 412 315
+               L 682 478
+               Q 714 497 682 516
+               L 412 679
+               Q 380 698 380 660
+               L 380 334
+               Q 380 296 412 315 Z" fill="black" />
+    </mask>
+  </defs>
+
+  
+  <path d="M 512 102
+           C 720 102, 860 185, 860 355
+           C 860 555, 675 795, 565 895
+           C 533 924, 491 924, 459 895
+           C 349 795, 164 555, 164 355
+           C 164 185, 304 102, 512 102 Z" fill="#10B981" mask="url(#cutout-mask)" />
+</svg>
