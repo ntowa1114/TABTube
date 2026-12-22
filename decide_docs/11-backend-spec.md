@@ -89,6 +89,7 @@ TABTube/
 | 通報のまとめ | `REPORT#{youtubeId}` | `SUMMARY` | count, `r_{理由}`（理由ごとの件数。API では `reasons{理由: 件数}` で返す）, firstAt, lastAt, state(`open`/`closed`), closedAt | `REPORTS#open` / `{lastAt}`（未処理の一覧用。閉じたら属性を消す） |
 | YouTube検索キャッシュ | `YTQ#{正規化した検索語}#{tab:0/1}` | `RESULT` | items[], ttl（24時間） | — |
 | 検索回数 | `USER#{sub}` | `QUOTA#{yyyy-mm-dd}` | count, ttl（2日） | — |
+| 設定 | `USER#{sub}` | `SETTINGS` | settings（localStorage のキーと値。40個まで、値は500文字まで）, updatedAt | — |
 
 ID は ULID（`playlistId`、`loopId`、`itemId`、`artistId`）。並び順の `pos` は fractional indexing（`fractional-indexing` パッケージ）の文字列。
 
@@ -160,6 +161,7 @@ interface Catalog {
 | `GET /me/playlists` | 必須 | 本人のプレイリスト一覧 |
 | `GET /me/playlists/with/{youtubeId}` | 必須 | その動画が入っている本人のプレイリストと、曲の itemId（M-04 のチェック用） |
 | `GET /me/uploads` | 必須 | 本人が登録した動画（GSI1） |
+| `GET /me/settings` / `PUT /me/settings` | 必須 | 設定の読み出し（`{ settings, updatedAt }`。未保存なら `updatedAt: null`）と、まるごとの置き換え（`{ settings }`。キーは `tabtube.` で始まる形だけ）。#72 |
 | `POST /playlists` | 必須 | 作成（50個まで） |
 | `GET /playlists/{id}` | 任意 | 本人のもの、または `visibility = link` のものだけ返す。それ以外は404 |
 | `PATCH /playlists/{id}` / `DELETE …` | 必須（作成者） | 名前・公開状態の変更、削除 |

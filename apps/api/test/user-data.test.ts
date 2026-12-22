@@ -15,6 +15,8 @@ describe('ログインしていないとき（DB 不要）', () => {
     ['post', '/me/history/import'],
     ['get', `/me/loops?v=${videoId(1)}`],
     ['post', '/me/loops'],
+    ['get', '/me/settings'],
+    ['put', '/me/settings'],
   ] as const)('%s %s は 401', async (method, path) => {
     expect((await as(null)[method](path)).status).toBe(401);
   });
@@ -43,6 +45,33 @@ describe.skipIf(!testDb)('本人のデータ（DynamoDB）', () => {
         instruments: ['guitar'],
       });
     }
+  });
+
+  describe('設定', () => {
+    it('保存するまでは空。置き換えると本人の分だけ返る', async () => {
+      const empty = await alice.get('/me/settings');
+      expect(await empty.json()).toEqual({ settings: {}, updatedAt: null });
+      const settings = { 'tabtube.theme.v1': 'dark', 'tabtube.speeds.v1': '0.5,0.9,1' };
+      const put = await alice.put('/me/settings', { settings });
+      expect(put.status).toBe(200);
+      const got = (await (await alice.get('/me/settings')).json()) as { settings: object };
+      expect(got.settings).toEqual(settings);
+      expect(await (await bob.get('/me/settings')).json()).toMatchObject({ settings: {} });
+      await alice.put('/me/settings', { settings: { 'tabtube.theme.v1': 'light' } });
+      expect(await (await alice.get('/me/settings')).json()).toMatchObject({
+        settings: { 'tabtube.theme.v1': 'light' },
+      });
+    });
+
+    it('キーの形や大きさが違えば 400', async () => {
+      expect((await alice.put('/me/settings', { settings: { other: 'x' } })).status).toBe(400);
+      const long = { 'tabtube.theme.v1': 'x'.repeat(501) };
+      expect((await alice.put('/me/settings', { settings: long })).status).toBe(400);
+      const many = Object.fromEntries(
+        Array.from({ length: 41 }, (_, i) => [`tabtube.k${i}.v1`, '1']),
+      );
+      expect((await alice.put('/me/settings', { settings: many })).status).toBe(400);
+    });
   });
 
   describe('お気に入り', () => {

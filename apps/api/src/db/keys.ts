@@ -6,6 +6,7 @@ export const keys = {
   artistName: (norm: string) => ({ PK: `ARTISTNAME#${norm}`, SK: 'META' }),
   user: (sub: string) => `USER#${sub}`,
   favorite: (sub: string, youtubeId: string) => ({ PK: `USER#${sub}`, SK: `FAV#${youtubeId}` }),
+  settings: (sub: string) => ({ PK: `USER#${sub}`, SK: 'SETTINGS' }),
   history: (sub: string, youtubeId: string) => ({ PK: `USER#${sub}`, SK: `HIST#${youtubeId}` }),
   loop: (sub: string, youtubeId: string, loopId: string) => ({
     PK: `USER#${sub}`,

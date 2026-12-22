@@ -68,7 +68,10 @@ export const copy = {
     motion: '動きを減らす',
     motions: { system: '端末の設定に合わせる', reduce: '常に減らす' },
     logout: 'ログアウト',
-    description: '表示・再生とアカウントを管理します。',
+    descriptionSynced:
+      '表示・再生とアカウントを管理します。設定はアカウントに保存され、別の端末でも同じになります。',
+    descriptionLocal: '表示と再生の設定は、このブラウザに保存されます。',
+    loginToSync: 'ログインすると、設定をアカウントに保存して、別の端末でも同じ設定で使えます。',
     display: '表示',
     playback: '再生',
     speeds: '速度の選択肢',

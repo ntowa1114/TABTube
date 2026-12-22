@@ -1,14 +1,10 @@
 import type { Metadata } from 'next';
-import { LoginGate } from '@/components/auth/LoginGate';
 import { copy } from '@/lib/copy';
 import { Settings } from './Settings';
 
 export const metadata: Metadata = { title: copy.titles.settings };
 
 export default function SettingsPage() {
-  return (
-    <LoginGate>
-      <Settings />
-    </LoginGate>
-  );
+  // 表示と再生の設定はゲストでも使える。アカウントのカードだけログインを求める（#72）
+  return <Settings />;
 }

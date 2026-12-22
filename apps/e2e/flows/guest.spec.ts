@@ -78,6 +78,18 @@ test('ツールタブでプリロールを使うと、ループは A点の少し
   expect(seek).toBeLessThan(a - 0.6);
 });
 
+test('ゲストでも設定を開け、表示と再生の設定はこのブラウザに残る', async ({ page, api }) => {
+  await page.goto('/home/');
+  await page.getByRole('banner').getByRole('link', { name: '設定' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
+  await expect(page.getByText('表示と再生の設定は、このブラウザに保存されます。')).toBeVisible();
+  await page.getByText('ダーク', { exact: true }).click();
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  // ゲストのときはアカウントへ送らない
+  expect(api.sent.filter((s) => s.key.includes('/me/settings'))).toEqual([]);
+});
+
 test('速度は0.05刻みの選択肢で動き、端では設定の案内を1回だけ出す', async ({ page }) => {
   await openPlayer(page);
   const slower = page.getByRole('button', { name: '速度を下げる（[）' });

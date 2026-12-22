@@ -234,3 +234,19 @@ export const apiErrorSchema = z.object({
   error: z.object({ code: z.enum(ERROR_CODES), message: z.string() }),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+// ---- 設定（#72） ----
+
+/** 端末の設定（localStorage のキーと値）をそのまま持つ。値の中身は Web が検証する */
+export const SETTINGS_LIMIT = 40;
+export const settingsSchema = z
+  .record(
+    z
+      .string()
+      .max(64)
+      .regex(/^tabtube\.[a-z0-9.]+$/),
+    z.string().max(500),
+  )
+  .refine((settings) => Object.keys(settings).length <= SETTINGS_LIMIT, '設定が多すぎます');
+export const putSettingsSchema = z.object({ settings: settingsSchema });
+export type Settings = z.infer<typeof settingsSchema>;
