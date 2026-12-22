@@ -111,7 +111,9 @@ test('プレイヤーのメニューを開くと、動画に重ならずに出�
   await expect(nav).toHaveCount(0);
   await page.keyboard.press('m');
   await expect(nav).toBeVisible();
-  // 動き終わるまで待つ
+  // 押し出しは開いた直後に1回で済ませる（幅を少しずつ広げない）
+  expect((await page.locator('iframe').boundingBox())!.x).toBeGreaterThanOrEqual(240);
+  // 中身が滑り込み終わるまで待つ
   await page.waitForTimeout(300);
   const menu = (await nav.boundingBox())!;
   const video = (await page.locator('iframe').boundingBox())!;
