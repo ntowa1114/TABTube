@@ -105,13 +105,20 @@ test('速度は0.05刻みの選択肢で動き、端では設定の案内を1回
   await expect(slower).toBeDisabled();
 });
 
-test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({ page }) => {
+test('プレイヤーのメニューを開くと、動画に重ならずに出て、閉じると消える', async ({
+  page,
+  isMobile,
+}) => {
   await openPlayer(page);
   const nav = page.getByRole('navigation', { name: 'メインメニュー' });
   await expect(nav).toHaveCount(0);
   await page.keyboard.press('m');
   await expect(nav).toBeVisible();
-  // 動き終わるまで待つ
+  // PC：押し出しは開いた直後に1回で済ませる（幅を少しずつ広げない）。スマホは下のタブバーなので押し出さない
+  if (!isMobile) {
+    expect((await page.locator('iframe').boundingBox())!.x).toBeGreaterThanOrEqual(240);
+  }
+  // 中身が滑り込み終わるまで待つ
   await page.waitForTimeout(300);
   const menu = (await nav.boundingBox())!;
   const video = (await page.locator('iframe').boundingBox())!;

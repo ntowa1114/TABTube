@@ -78,7 +78,7 @@ export function TabBar({ pathname, away }: { pathname: string; away?: boolean })
   return (
     <div
       className={cx(
-        'fixed inset-x-0 bottom-0 z-20 bg-bg pb-[env(safe-area-inset-bottom)] duration-240 ease-standard lg:hidden',
+        'fixed inset-x-0 bottom-0 z-20 bg-bg pb-[env(safe-area-inset-bottom)] duration-160 ease-standard lg:hidden',
         away
           ? 'invisible translate-y-full transition-[translate,visibility]'
           : 'transition-[translate]',
