@@ -69,15 +69,19 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
         ref={ref}
         onPointerEnter={cancel}
         onPointerOver={cancel}
-        onPointerLeave={(e) => e.pointerType === 'mouse' && later(hide, 400)}
+        // カーソルが離れたら、すぐ閉じる
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') hide();
+        }}
         onBlur={(e) => {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hide();
         }}
         className={cx(
-          'hidden shrink-0 overflow-x-clip *:transition-[translate] *:duration-150 *:ease-standard lg:flex',
+          'hidden shrink-0 overflow-x-clip *:transition-[translate] *:ease-standard lg:flex',
+          // 出すときは150ms、引っ込めるときは100msで動かす
           open
-            ? 'w-60 *:translate-x-0'
-            : 'invisible w-0 transition-[width,visibility] delay-150 duration-0 *:-translate-x-full',
+            ? 'w-60 *:translate-x-0 *:duration-150'
+            : 'invisible w-0 transition-[width,visibility] delay-100 duration-0 *:-translate-x-full *:duration-100',
         )}
       >
         <Sidebar pathname={pathname} compact />
