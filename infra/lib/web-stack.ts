@@ -132,7 +132,8 @@ function handler(event) {
       webAclId: webAcl.arn,
       defaultRootObject: 'index.html',
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
+      // 定額プランに登録すると全世界のエッジ（All）になる。料金は変わらないので合わせる（#56）
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
       defaultBehavior: {
         origin: siteOrigin,
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
