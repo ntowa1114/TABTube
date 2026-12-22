@@ -403,7 +403,6 @@ export const copy = {
     tunerOpen: 'マイクで音を測る',
     tunerEnd: '終了',
     tunerRetry: 'もう一度',
-    tunerPrivacy: '音は端末の中だけで扱い、録音や送信はしません。',
     tunerStarting: 'マイクを準備しています…',
     tunerListening: '弦を1本ずつ鳴らしてください',
     tunerInTune: '合っています',
