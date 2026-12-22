@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Tuner } from '@/components/player/Tuner';
+import { ToolsPanel } from '@/components/player/ToolsPanel';
+import { TunerDialog } from '@/components/player/Tuner';
 
 const RATE = 48000;
 
@@ -42,11 +43,10 @@ afterEach(() => {
 });
 
 describe('チューナー', () => {
-  it('マイクで測り、音名とずれを出す。止めたらマイクを手放す', async () => {
+  it('開くとすぐ測り、音名とずれを出す。閉じたらマイクを手放す', async () => {
     const tone = { current: 110 as number | null };
     const mic = fakeMic(tone);
-    render(<Tuner instrument="guitar" active />);
-    await userEvent.click(screen.getByRole('button', { name: 'マイクで測る' }));
+    const { unmount } = render(<TunerDialog instrument="guitar" onClose={() => {}} />);
 
     // 通話向けの加工は切る
     expect(mic.getUserMedia).toHaveBeenCalledWith({
@@ -60,14 +60,14 @@ describe('チューナー', () => {
     tone.current = 110 * 2 ** (20 / 1200);
     await waitFor(() => screen.getByText(/20セント高い/));
 
-    await userEvent.click(screen.getByRole('button', { name: '止める' }));
+    unmount();
     expect(mic.track.stop).toHaveBeenCalled();
     expect(mic.close).toHaveBeenCalled();
-    screen.getByRole('button', { name: 'マイクで測る' });
   });
 
   it('ベースの動画では、ベースの弦を並べる', () => {
-    render(<Tuner instrument="bass" active />);
+    fakeMic({ current: null });
+    render(<TunerDialog instrument="bass" onClose={() => {}} />);
     const strings = screen.getByRole('list', { name: 'ベースのレギュラーチューニング' });
     expect(strings.textContent).toBe('E1A1D2G2');
     expect(screen.getByRole('button', { name: 'ベース' }).getAttribute('aria-pressed')).toBe(
@@ -75,20 +75,42 @@ describe('チューナー', () => {
     );
   });
 
-  it('マイクを許可されなければ、許可の仕方を出す', async () => {
+  it('マイクを許可されなければ、許可の仕方と「もう一度」を出す', async () => {
     const mic = fakeMic({ current: null });
-    mic.getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
-    render(<Tuner instrument="guitar" active />);
-    await userEvent.click(screen.getByRole('button', { name: 'マイクで測る' }));
+    mic.getUserMedia.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'));
+    render(<TunerDialog instrument="guitar" onClose={() => {}} />);
     await screen.findByText(/このサイトにマイクを許可して/);
+    await userEvent.click(screen.getByRole('button', { name: 'もう一度' }));
+    expect(mic.getUserMedia).toHaveBeenCalledTimes(2);
+    await screen.findByText('弦を1本ずつ鳴らしてください');
   });
 
-  it('プレイヤーを離れたら止める', async () => {
+  it('ツールのボタンで窓を開き、「終了」で閉じる。プレイヤーを離れても閉じる', async () => {
     const mic = fakeMic({ current: 110 });
-    const { rerender } = render(<Tuner instrument="guitar" active />);
-    await userEvent.click(screen.getByRole('button', { name: 'マイクで測る' }));
-    await screen.findByRole('button', { name: '止める' });
-    rerender(<Tuner instrument="guitar" active={false} />);
-    expect(mic.track.stop).toHaveBeenCalled();
+    const { rerender } = render(<ToolsPanel disabled={false} instrument="guitar" active />);
+    await userEvent.click(screen.getByRole('button', { name: /^チューナー/ }));
+    screen.getByRole('dialog', { name: 'チューナー' });
+    await userEvent.click(screen.getByRole('button', { name: '終了' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mic.track.stop).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /^チューナー/ }));
+    await waitFor(() => expect(mic.getUserMedia).toHaveBeenCalledTimes(2));
+    rerender(<ToolsPanel disabled={false} instrument="guitar" active={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<ToolsPanel disabled={false} instrument="guitar" active />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('プリロールのボタンでオンにすると、何秒前からを選べる', async () => {
+    render(<ToolsPanel disabled={false} instrument="guitar" active />);
+    const button = screen.getByRole('button', { name: /^プリロール/ });
+    expect(screen.queryByLabelText('A点の何秒前から')).toBeNull();
+    await userEvent.click(button);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.selectOptions(screen.getByLabelText('A点の何秒前から'), '3');
+    expect(button.textContent).toContain('3秒前から');
+    await userEvent.click(button);
+    expect(screen.queryByLabelText('A点の何秒前から')).toBeNull();
   });
 });
