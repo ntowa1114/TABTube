@@ -1,255 +1,325 @@
-# TAB Tube
+# TABTube
 
+**YouTube のギター・ベースの TAB 譜動画で、区間ループと段階的テンポアップを使って練習できる Web アプリ**
 
-
-サービスURL : リリース準備中（旧サイトは 2026-12 に終了しました）
-
-> この README は旧版（Next.js＋Neon＋Supabase、Vercel）の説明です。現在は AWS サーバーレスで作り直しており、構成は [CLAUDE.md](CLAUDE.md) と [decide_docs/](decide_docs/README.md) にあります。
+サービス URL：https://tab-tube.com（公開準備中）
 
 <img width="1536" height="1024" alt="TABTubeサムネイル" src="https://github.com/user-attachments/assets/4bfe6ff0-8b8e-466e-84cd-f705d1062bd6" />
 
-### YouTubeのギター・ベースTAB譜動画を検索・管理できるライブラリアプリ
+<!-- TODO: 実際に使っている様子の写真（手元と画面。顔は写さない） -->
 
-**Qiita記事**  
-（記事は未公開です）
+- 弾けないフレーズを A-B ループで切り出し、**ループするたびに少しずつ速度を上げて**、目標のテンポまで練習できます
+- 曲名・アーティスト・楽器で TAB 譜動画を探せます。ライブラリになければ、その場で YouTube から探して登録できます
+- AWS のサーバーレス構成（TypeScript・CDK）で、「放置しても止まらない・月数ドル以内・一人で保守できる」を基準に作っています
 
-ユーザーはYouTubeのTAB譜動画を検索・閲覧して、ギターやベースの練習を効率的に行うことができます。また、自分で新しいTAB譜動画を登録してライブラリを拡張することも可能です。楽器（ギター/ベース）や曲名、アーティスト名でフィルタリングして、目的の練習動画を素早く見つけられるサービスです。Googleアカウントでログインすることで、お気に入り登録やプレイリスト管理といったパーソナライズ機能も利用できます。
+> 開発の経緯（v1 からの作り直し）、苦労した点、AI と協働した開発の進め方は、[ポートフォリオ](https://ntowa1114.github.io/works/tabtube/) にまとめています。この README では、機能と技術仕様を説明します。
 
-## 開発背景
+## 目次
 
-私は、大学の軽音サークルに3年以上所属し、サークル長を務めていました。その経験から、日常的にギターやベースの練習に励む中で「YouTube上の膨大な動画から、今必要なTAB譜動画を効率的に管理・検索し、快適に練習する環境が整っていない」という課題に直面していました。
+- [説明動画](#説明動画)
+- [主な機能](#主な機能)
+- [技術仕様](#技術仕様)
+  - [設計の前提](#設計の前提)
+  - [アーキテクチャ](#アーキテクチャ)
+  - [データモデル](#データモデル)
+  - [主な仕組み](#主な仕組み)
+  - [セキュリティ](#セキュリティ)
+  - [品質と運用](#品質と運用)
+  - [開発の進め方](#開発の進め方)
+  - [リポジトリ構成とコマンド](#リポジトリ構成とコマンド)
+  - [既知の限界と今後](#既知の限界と今後)
 
-特に、毎月のサークル活動やライブに向けて何曲も並行して練習する際、YouTube上で月ごとに再生リストを手動で作成して管理していたのですが、いざ練習を始めると目的のTAB譜動画がすぐに見つからなかったり、ブラウザの標準機能だけでは細かなフレーズ練習がしにくいというストレスを常に抱えていました。
+## 説明動画
 
-試行錯誤しながら練習を続けるうちに、楽器の効率的な上達には「ただ動画を並べるだけでなく、テンポを細かく落としたり、苦手な小節を何度もスムーズに再生・停止して反復練習できる、プレイヤー専用のインターフェース」が不可欠であるというインサイト（気づき）に至りました。
+<!-- TODO: ポートフォリオ用の短い版（1〜2分）。YouTube の限定公開にして、サムネ画像からリンクする -->
 
-したがって、YouTubeから目的のTAB譜動画を簡単にストック・検索でき、プレイヤー上で直感的に再生速度の変更や再生・停止のコントロールができる機能が、自分と同じように効率的なバンド練習を求めるプレイヤーの大きな助けになると確信したため、このWebサービス「TABTube」を開発しました。
+（準備中）
 
-## 主要な機能
+## 主な機能
 
-- 動画検索・フィルタリング機能
-- 動画新規登録機能
-- 動画プレイヤー機能
-- Googleログイン / ユーザー認証機能
-- お気に入り登録・管理機能
-- プレイリスト作成・管理機能
+### 1. 練習プレイヤー
 
-### 📝 動画検索・フィルタリング機能
+#### 段階的テンポアップ
 
-<img width="865" height="172" alt="image" src="https://github.com/user-attachments/assets/d1c2900f-e0d0-4f64-9e5e-b19774d93d35" />
+<!-- TODO: G2 テンポアップをオン → 2回ループするごとに 0.85 → 0.9 → 0.95× と上がる（区間パネルの「今の速度」が読めるように） -->
 
-| 曲名で検索 | アーティスト名で検索 |
-| :---: | :---: |
-| <img src="[GyazoなどのGIF動画URL]" width="320"> | <img src="[GyazoなどのGIF動画URL]" width="320"> |
-| <p align="left">曲名による部分一致検索</p> | <p align="left">アーティスト名による部分一致検索</p> |
+楽器は、遅いテンポから少しずつ速くしていくと、弾けなかったフレーズが弾けるようになります。A-B ループを決めた回数（1〜5回）くり返すたびに、速度を1段階ずつ上げ、目標の速度で止まります。今の速度と「あと何回で上がるか」を表示します。
 
-| 楽器フィルタリング | 並び替え |
-| :---: | :---: |
-| <img src="[GIFまたは画像URL]" width="320"> | <img src="[GIFまたは画像URL]" width="320"> |
-| <p align="left">ギター/ベースで絞り込み</p> | <p align="left">新着順・古い順・曲名順・アーティスト順</p> |
+#### A-B ループと区間の保存
 
-クライアントサイドで高速なフィルタリングと並び替えを実現し、ストレスのない検索体験を提供します。
+<!-- TODO: G1 A点・B点を決める → ループ → 区間として保存（色分け） -->
 
-### 👬 動画新規登録機能
+A 点と B 点を決めてループします。名前とメモを付けて区間として保存でき（1動画50件まで）、保存した区間は色分けしてタイムラインに表示します。数字キーで呼び出せます。
 
-<img width="1763" height="610" alt="image" src="https://github.com/user-attachments/assets/b8101923-bebc-41dd-995f-5ecb04ed7888" />
+#### 速度・プリロール・チューナー
 
+<!-- TODO: G3 速度の選択肢を変える、チューナーを開く -->
 
-| YouTube URL入力 | メタデータ入力 |
-| :---: | :---: |
-| <img src="[GIFまたは画像URL]" width="320"> | <img src="[GIFまたは画像URL]" width="320"> | 
-| <p align="left">YouTube URLから動画IDを自動抽出</p> | <p align="left">曲名・アーティスト名・楽器を入力</p> |
+- 速度の選択肢は 0.25〜2× の範囲で、0.05 刻みで自分で決められます（初期値は 0.25, 0.5, 0.75, 0.85, 0.9, 0.95, 1, 1.25, 1.5）
+- ループの頭の少し前から再生するプリロール
+- ブラウザのマイクを使うチューナー（音の高さは端末の中で求め、録音・送信はしません）
+- キーボードショートカット（キーの位置で判定するので、日本語入力がオンでも効きます）
 
-| 登録完了 | |
-| :---: | :---: |
-| <img src="[GIFまたは画像URL]" width="320"> | | 
-| <p align="left">データベースに保存され一覧に反映</p> | | |
+### 2. 曲を探す
 
-ユーザーが自分でライブラリを拡張できるため、コミュニティとして成長するプラットフォームを目指しています。
+<!-- TODO: G4 検索窓で曲を探し、楽器で絞り込む -->
 
-### 👑 動画プレイヤー機能
+検索窓は1つです。曲名とアーティスト名を、全角半角・カタカナとひらがなの違いを吸収して検索します。「ギター」「ベース」などの語は楽器の絞り込みとして扱います。アーティストごとのページもあります。
 
-<img width="1031" height="706" alt="image" src="https://github.com/user-attachments/assets/04f85856-4c25-4fa4-99e0-ef10a612b0bb" />
+### 3. 動画を登録する
 
+<!-- TODO: G5 ライブラリにない曲 → YouTube 検索 → 自動入力 → 登録 -->
 
-| 動画再生 | |
-| :---: | :---: |
-| <img src="[GIFまたは画像URL]" width="320"> | | 
-| <p align="left">YouTube IFrame Player APIを統合</p> | | |
+ライブラリに見つからなければ、同じ検索窓から YouTube を検索し、選んだ動画をそのまま登録できます。TAB 譜動画によくあるタイトルの形式（`【TAB譜】曲名/アーティスト【ギター】` など）から、曲名・アーティスト・楽器を自動で入力します。登録は Google ログインが必要です。
 
-YouTube動画をアプリ内で直接再生でき、練習に集中できる環境を提供します。
+### 4. プレイリストと連続再生
 
-## その他機能
+<!-- TODO: G6 プレイリストから連続再生 -->
 
-### 🙍‍♂️ ユーザー機能
+ライブの曲目などをプレイリストにまとめ、順番に練習できます。連続再生は最初はオフで、オンにしても動画が画面に半分以上見えているときだけ次の曲へ進みます（YouTube の規約に合わせています）。リンクで共有したり、共有されたリストを自分用に複製したりできます。
 
-| ログイン | マイページ |
-| :---: | :---: |
-| <img src="[GIF/画像URL]" width="320"> | <img src="[GIF/画像URL]" width="320"> |
-| <p align="left">Googleアカウントでワンクリックログイン</p> | <p align="left">お気に入り一覧・プレイリスト一覧を管理</p> |
+### 5. その他
 
-Supabase Authを使用したGoogleOAuth認証を実装しています。ログイン状態に応じてUIが切り替わり、未ログインユーザーがお気に入り・プレイリスト機能を使おうとするとログインモーダルが表示されます。
+<!-- TODO: G7 スマホのプレイヤー（操作が動画の直下に残る） -->
 
-### ★ お気に入り機能
+- お気に入り、再生履歴（前回の位置から再開）、自分が登録した動画の一覧
+- 設定は、ゲストのときはブラウザに、ログイン中はアカウントにも保存します
+- ダークテーマ、スマホ対応（再生の操作は親指が届く動画の直下に残します）
+- ログインしなくても、検索・再生・ループ・テンポアップは使えます
 
-| お気に入り登録 | お気に入り一覧 |
-| :---: | :---: |
-| <img src="[GIF/画像URL]" width="320"> | <img src="[GIF/画像URL]" width="320"> |
-| <p align="left">動画カードの☆ボタンでお気に入り登録・解除</p> | <p align="left">マイページでお気に入り動画を一覧表示</p> |
+---
 
-楽観的更新により、APIレスポンスを待たずにUIが即座に反映されます。SupabaseのRLS（行レベルセキュリティ）により、自分のデータのみ操作可能です。
+## 技術仕様
 
-### ♪ プレイリスト機能
+### 設計の前提
 
-| プレイリスト作成 | プレイリスト詳細 |
-| :---: | :---: |
-| <img src="[GIF/画像URL]" width="320"> | <img src="[GIF/画像URL]" width="320"> |
-| <p align="left">動画カードの「＋」ボタンで既存プレイリストへの追加・新規作成が可能</p> | <p align="left">プレイリスト内の動画を並び替え・削除、お気に入りから追加</p> |
+技術の選定は、次の3つの基準で行いました。
 
-ホーム画面・マイページのどちらからでもプレイリストに動画を追加できます。プレイリスト詳細ページでは動画の順序を↑↓ボタンで変更でき、お気に入り一覧から直接追加することも可能です。
+1. **放置しても止まらない**：旧構成（Vercel＋Neon＋Supabase）は、無料プランの自動停止でログインや保存が使えなくなることがありました
+2. **個人開発の利用量で月数ドル以内**：常時課金のサービスを使わず、AWS の Always Free 枠の内側で動かします
+3. **TypeScript だけで一人で保守できる**：フロント・API・インフラ・テストを同じ言語でそろえ、型を Web と API で共有します
 
-## 使用技術
+それぞれの判断の詳細は [ADR](docs/adr/README.md) にあります。
 
-| カテゴリ | 技術 |
+### アーキテクチャ
+
+<!-- TODO: docs/architecture.drawio から書き出した docs/architecture.drawio.svg に差し替える（そのあと下の Mermaid は消す） -->
+
+```mermaid
+flowchart LR
+  user([ブラウザ])
+
+  subgraph edge[CloudFront（WAF）]
+    cf[配信の振り分け]
+  end
+
+  user --> cf
+  cf -- "ページ" --> s3web[(S3<br/>Web)]
+  cf -- "/catalog/*" --> s3cat[(S3<br/>カタログ JSON)]
+  cf -- "/api/*" --> apigw[API Gateway<br/>HTTP API]
+  apigw -- "JWT を検証" --> cognito[Cognito]
+  user -- "Google でログイン" --> cognito
+  apigw --> api[Lambda<br/>API（Hono）]
+  api --> ddb[(DynamoDB<br/>シングルテーブル)]
+  api --> yt[YouTube Data API]
+  ssm[SSM Parameter Store] -. "API キー" .-> api
+
+  ddb -- "Streams" --> catalog[Lambda<br/>カタログ生成]
+  sched[EventBridge Scheduler] --> catalog
+  sched --> refresh[Lambda<br/>YouTube 情報の再取得]
+  catalog --> s3cat
+  refresh --> ddb
+  refresh --> yt
+```
+
+- ページと検索用のカタログは CloudFront から返るので、閲覧に Lambda の起動待ちは発生しません。Lambda が動くのは、主にログイン後の操作と YouTube の検索・登録です
+- `/api/*` を同じドメインで API Gateway に振り分けるので、CORS の設定が要りません
+- リージョンは東京（ap-northeast-1）。環境は dev と prod の2つで、どちらも CDK で作ります
+
+| 役割 | 採用 | 比較した候補 | 決め手 |
+| --- | --- | --- | --- |
+| フロント | Next.js 16（静的書き出し）＋ S3 ＋ CloudFront | Amplify Hosting（SSR）、Vite ＋ React | 画面は SSR を使わないので、静的配信なら起動待ちがない（[ADR 0003](docs/adr/0003-static-export.md)） |
+| API | API Gateway HTTP API ＋ Lambda（Node.js 22、arm64、Hono） | ECS Fargate、Lambda Function URL | 待機中に課金されない。JWT の検証を API Gateway に任せられる |
+| DB | DynamoDB（シングルテーブル） | RDS for PostgreSQL、Aurora Serverless v2 | 常時稼働で停止がなく、無料枠に収まる。Aurora はゼロまで縮むと再開待ちが出る（[ADR 0002](docs/adr/0002-dynamodb-single-table.md)） |
+| 検索 | カタログ JSON の配信 ＋ 端末側の検索 | OpenSearch Serverless | 数千件規模なら全件を配って手元で探すのが速く、無料 |
+| 認証 | Cognito（Google ログイン） | Auth.js、Supabase Auth | 1万 MAU まで無料。API Gateway の JWT 認証とそのままつながる |
+| 定期処理 | EventBridge Scheduler ＋ Lambda | GitHub Actions の cron | YouTube 情報の再取得を AWS の中で完結させる |
+| IaC | AWS CDK（TypeScript） | Terraform、SAM | アプリと同じ言語で書け、型とテストが効く |
+| CI/CD | GitHub Actions（OIDC） | CodePipeline | アクセスキーを保存せずにデプロイできる |
+
+全体の判断は [ADR 0001](docs/adr/0001-aws-serverless.md) にあります。
+
+#### CDK のスタック
+
+| スタック | 中身 |
 | --- | --- |
-| フロントエンド | Next.js 16.2.3 / React 19.2.4 / TypeScript 5.x |
-| バックエンド | Express 5.2.1 / Node.js |
-| データベース | PostgreSQL (Neon) / Supabase (PostgreSQL) |
-| 認証 | Supabase Auth（Google OAuth）/ @supabase/ssr 0.10.3 |
-| CI/CD | （未実装） |
-| インフラ | Vercel |
-| その他 | Tailwind CSS v4 / react-player 3.4.0 / pg 8.x |
+| `DataStack` | DynamoDB テーブル（PITR 有効、Streams）、カタログ用 S3 |
+| `AuthStack` | Cognito ユーザープール、Google IdP、マネージドログイン（認可コード＋PKCE） |
+| `ApiStack` | HTTP API、JWT オーソライザー、API の Lambda、スロットリング |
+| `JobsStack` | カタログ生成と YouTube 情報の再取得の Lambda、スケジュール |
+| `WebStack` | Web 用 S3（OAC）、CloudFront、CloudFront Functions、WAF、独自ドメイン |
+| `OpsStack` | CloudWatch アラーム（Lambda のエラー、API の 5xx）、SNS の通知 |
+| `AccountStack` | GitHub Actions 用の OIDC とデプロイ用ロール、AWS Budgets |
 
-### 🧑‍💻 技術選定理由 
+### データモデル
 
-**【フロントエンド】**  
-ネイティブアプリに負けない高速で快適な操作感を提供するため、SPA開発に最適なReact/Next.jsを採用しました。また、TypeScriptを導入し、型安全性により予期せぬバグを減少させています。クライアントサイドでのフィルタリングにより、APIリクエストを最小限に抑えてパフォーマンスを最適化しています  。
+DynamoDB のテーブルは1つで、`PK`・`SK` の組み合わせで全データを持ちます。どの画面も1回の `Query` で必要なデータがそろうようにキーを決めています（GSI は1つ）。
 
-**【バックエンド】**  
-Express 5を採用し、シンプルで軽量なAPIサーバーを構築しました。単一ファイルアーキテクチャにより、開発効率と保守性を両立しています [2-cite-1](#2-cite-1) 。
+| データ | PK | SK |
+| --- | --- | --- |
+| 動画 | `VIDEO#{youtubeId}` | `META` |
+| 動画の集計（お気に入り数） | `VIDEO#{youtubeId}` | `STATS` |
+| アーティスト | `ARTIST#{artistId}` | `META` |
+| アーティスト名の索引 | `ARTISTNAME#{正規化した名前}` | `META` |
+| お気に入り | `USER#{sub}` | `FAV#{youtubeId}` |
+| 区間 | `USER#{sub}` | `LOOP#{youtubeId}#{loopId}` |
+| 再生履歴 | `USER#{sub}` | `HIST#{youtubeId}` |
+| 設定 | `USER#{sub}` | `SETTINGS` |
+| プレイリスト（本人の一覧） | `USER#{sub}` | `PL#{playlistId}` |
+| プレイリスト（本体・曲） | `PL#{playlistId}` | `META` / `ITEM#{itemId}` |
+| 通報 | `REPORT#{youtubeId}` | `BY#{sub}` / `SUMMARY` |
+| YouTube 検索のキャッシュ・回数 | `YTQ#…` / `USER#{sub}` | `RESULT` / `QUOTA#{日付}`（TTL で消す） |
 
-**【データベース】**  
-動画メタデータ（YouTube ID、曲名、アーティスト名、楽器）を構造化して管理するため、リレーショナルデータベースであるPostgreSQLを採用しました。本番環境ではNeonを使用し、サーバーレスでスケーラブルなデータベース運用を実現しています [2-cite-2]。
+旧構成から変えた主な点です。
 
-**【認証】**  
-Supabase Authを使用したGoogle OAuthを実装しています。`@supabase/ssr`パッケージによりNext.jsのサーバーコンポーネント・Route Handler・Middlewareのすべてでセッションを正しく扱えるようにしています。MiddlewareでリクエストごとにJWTトークンの自動リフレッシュを行い、RLS（行レベルセキュリティ）と組み合わせることで、自分のデータのみ操作できる安全な設計を実現しています。
+- **楽器ごとの重複をなくした**：ギターとベースの両方に対応する動画は、旧構成では2行ありました。今は1件にまとめ、楽器は `instruments` 配列で持ちます
+- **曲の情報を複製しない**：旧構成ではプレイリストの曲が曲名などを複製して持っていたため、動画の情報を直しても反映されませんでした。今は動画 ID だけを持ち、曲名は動画から引きます
+- **並べ替えは1件の書き換え**：並び順は fractional indexing の文字列キー（`pos`）で持ちます。間に入れるときは前後のキーの間の値を作るので、ほかの曲を書き換えません
+- **他人のデータに触れない仕組み**：キーの `{sub}` は、API Gateway が検証した JWT から取り出します。リクエストの値は使わないので、他人のデータは読めず、書けません（旧構成の Supabase の RLS に代わる仕組み）
+- **整合性の必要な書き込みはトランザクション**：お気に入りの追加と件数の加算、動画とアーティストの同時登録は、`TransactWriteItems` と条件付き書き込みで行います
 
-**【インフラ】**  
-Vercelを採用することで、フロントエンドの自動デプロイとグローバルCDNによる高速配信を実現しました。Next.jsとの親和性が高く、ゼロコンフィグで本番環境を構築できます。
+全項目の属性と書き込みの決まりは [decide_docs/11-backend-spec.md](decide_docs/11-backend-spec.md#3-dynamodbシングルテーブル) にあります。
 
-**【その他】**  
-Tailwind CSS v4により、迅速なUI構築と一貫性のあるデザインを実現しました。react-playerを使用してYouTube動画のシームレスな再生体験を提供しています [2-cite-3](#2-cite-3) 。
+### 主な仕組み
 
-## インフラ構成図
+#### 検索：カタログ JSON と端末側の検索
 
-<img width="1025" height="798" alt="image" src="https://github.com/user-attachments/assets/ad195035-b6fc-4372-85a6-be5018644d66" />
+1. 動画やアーティストが変わると、DynamoDB Streams がカタログ生成の Lambda を起動します（30秒の変更をまとめて1回。お気に入り数を反映するため、1時間ごとにも動きます）
+2. 公開中の動画をまとめた `catalog.{内容のハッシュ}.json` と、それを指す `manifest.json` を S3 に書き出します
+3. ブラウザは `manifest.json`（60秒キャッシュ）を読み、カタログ本体（1年キャッシュ。内容が変わればファイル名が変わる）を取得して、手元で検索します
 
+検索語と曲名は、`packages/shared` の同じ `normalize()`（NFKC → 小文字 → カタカナをひらがなに → 空白・記号を除く）で正規化して比べます。並び順は「曲名の前方一致 → アーティストの前方一致 → 部分一致」です。
 
-## ER図
+#### 認証
 
-<img width="924" height="658" alt="image" src="https://github.com/user-attachments/assets/b73f4dcc-0b3d-484a-b7af-034eff782f07" />
+- Cognito のマネージドログインで Google ログインし、Amplify の `Auth` だけを使ってトークンを扱います
+- API にはアクセストークンを送り、API Gateway の JWT オーソライザーが検証します。API のコードには認証の処理をほとんど書いていません
+- 共有プレイリストのように、ログインしていなくても読めるルートだけは、Lambda の中で `aws-jwt-verify` で検証します
 
+#### API
 
-テーブル構成は大きく分けて、**「動画情報」「ユーザーデータ」** の2つに分類されます。
+- Hono で書き、Lambda では `@hono/aws-lambda`、ローカルでは Node のサーバーとして動かします
+- 入出力は `packages/shared` の zod スキーマで検証し、フロントは Hono RPC（`hc<AppType>`）で型付きで呼びます。API の型を変えると、フロントの型チェックで呼び出し側の誤りが見つかります
+- エラーは `{ error: { code, message } }` の形にそろえています
+- 一覧は [decide_docs/11-backend-spec.md](decide_docs/11-backend-spec.md#5-apiapiv1hono) にあります
 
-### 動画情報 に関するテーブル
-`videos`テーブルでYouTube動画のメタデータを管理。`youtube_id`、`title`、`artist_name`、`instrument`、`created_at`カラムを持ち、楽器（ギター/ベース）ごとに同じ動画IDで別レコードとして登録可能な構造になっています。Neon（PostgreSQL）上に配置しています。
+#### プレイヤー
 
-### ユーザーデータ に関するテーブル（Supabase）
+- YouTube IFrame Player API をフック（`useYouTubePlayer`）で包み、再生位置の監視、A-B ループ、速度の変更をまとめています
+- 段階的テンポアップは、ループが B 点から A 点へ戻るたびに1周と数え、決めた回数に達したら「速度の選択肢」の中で1段階上げます。A 点・B 点・速度を手で変えたら数え直します
+- 速度の選択肢を 0.05 刻みにしたのは、dev 環境の実際のプレイヤーで 0.8〜1.1× を 0.05 刻みで渡し、返る値と再生位置の進みがどちらも指定どおりだったことを確かめたからです（[A-20](decide_docs/90-open-decisions.md)）
 
-`favorites`テーブルでユーザーごとのお気に入り動画を管理。`user_id`（Supabase Auth UID）と`youtube_id`の組み合わせにUNIQUE制約を設けることで重複登録を防いでいます。
+#### YouTube の規約への対応
 
-`playlists`テーブルでユーザーが作成したプレイリストを管理。`playlist_videos`テーブルで各プレイリストに属する動画を管理し、`order_index`で再生順序を保持します。`playlist_videos`は動画のメタデータ（`title`・`artist_name`・`instrument`）も持つことで、`videos`テーブルへの依存なく動画情報を表示できる設計になっています。
+外部の動画を埋め込んで使うサービスなので、規約を仕様に組み込んでいます。
 
-すべてのユーザーデータテーブルにRLS（行レベルセキュリティ）を設定し、認証済みユーザーが自分のデータのみ操作できるよう保護しています。
+- 埋め込みプレイヤーの上に何も重ねません。操作の部品はすべて動画の外に置きます
+- 自動で再生を始めません。連続再生は利用者がオンにしたときだけで、動画が半分以上見えている場合に限ります
+- 保存するのは動画 ID と TABTube 独自の曲情報です。YouTube 由来のタイトルなどは、毎日のジョブで25日より古いものを取り直します（規約の30日以内に余裕を持たせています）
+- 消えた・非公開・埋め込み不可・子ども向けになった動画は、再取得のときに一覧から外します
+- YouTube の検索は API の無料枠（1日1万ユニット、検索1回100ユニット）を超えないよう、1人1日10回までにし、結果を24時間キャッシュします
 
+### セキュリティ
 
-ターゲットユーザーの年代が（想定ターゲット層）であったため、（参考にした既存サービスやSNS）のUIを参考にしました。これにより、ユーザーが操作する際に無意識のうちに感じるストレスを軽減し、ユーザービリティの向上・認知負荷の最小限化を図りました。
+| 対象 | 対策 |
+| --- | --- |
+| 他人のデータ | `sub` は JWT からだけ取る。管理用の API は、管理者でなければ 404 を返して存在を知らせない |
+| 秘密の値 | YouTube の API キーと Google のクライアントシークレットは SSM（SecureString）と GitHub の secrets だけに置く |
+| デプロイの権限 | GitHub Actions は OIDC で AWS に接続し、アクセスキーを持たない。ロールは `main` と GitHub Environments の dev・prod だけに許可 |
+| 配信 | HSTS などのセキュリティヘッダー、CSP（`frame-ancestors 'none'`、`object-src 'none'` など）。S3 は非公開で、CloudFront からだけ読める（OAC） |
+| 流量 | WAF で IP ごとの回数制限、API Gateway のスロットリング、DynamoDB の読み書きの上限 |
+| 入力 | API の入力はすべて zod で検証する。React のエスケープに任せ、`dangerouslySetInnerHTML` は使わない |
 
-## こだわった実装
+CSP の `script-src` には `'unsafe-inline'` を入れています。Next.js の静的書き出しはページごとにインラインスクリプトを埋め込み、そのハッシュを列挙するとヘッダーの長さの上限を超えるためです。その分を上の対策で補っています（[A-10](decide_docs/90-open-decisions.md)）。
 
-こだわった実装は以下の機能になります。
+### 品質と運用
 
-- **クライアントサイドフィルタリング**
-- **YouTube URLからのID抽出**
-- **動画タイトル解析スクリプト**
+#### CI/CD
 
-### クライアントサイドフィルタリング
-APIから全動画データを一度に取得し、クライアントサイドで検索・フィルタリング・並び替えを行うことで、サーバーへのリクエスト回数を最小限に抑え、高速なユーザー体験を実現しました [2-cite-5](#2-cite-5) 。
-
-```tsx:client/app/page.tsx
-const processedVideos = useMemo(() => {
-  if (!Array.isArray(videos)) return [];
-
-  const result = [...videos];
-
-  result.sort((a, b) => {
-    if (sortType === 'newest') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    if (sortType === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-    if (sortType === 'title') return a.title.localeCompare(b.title, 'ja');
-    if (sortType === 'artist') return a.artist_name.localeCompare(b.artist_name, 'ja');
-    return 0;
-  });
-  return result;
-}, [videos, sortType]);
+```mermaid
+flowchart LR
+  pr[PR] --> ci["CI<br/>lint・整形・型・単体テスト<br/>（DynamoDB Local）<br/>静的書き出しのビルド・E2E"]
+  ci --> main[main にマージ]
+  main --> dev[dev にデプロイ]
+  dev --> smoke1[smoke で確認]
+  smoke1 --> approve{{承認}}
+  approve --> prod[prod にデプロイ]
+  prod --> smoke2[smoke で確認]
 ```
 
-### YouTube URLからのID抽出
-ユーザーがYouTubeの様々なURL形式を入力しても、正しく動画IDを抽出して登録できるように正規表現を実装しました [2-cite-6](#2-cite-6) 。
+| テスト | 道具 | 中身 |
+| --- | --- | --- |
+| 単体 | Vitest | 正規化・タイトルの解析・zod スキーマ（`packages/shared`）、フック・部品（`apps/web`）、CDK のスタック（`infra`） |
+| API | Vitest ＋ DynamoDB Local | 各ルートの正常系、権限（他人のデータに触れない、管理者以外は 404）、上限。トランザクションと条件付き書き込みを本物と同じ動きで確かめる |
+| ブラウザ（flows） | Playwright | 静的書き出しした Web を、偽の API と偽の YouTube で通しで操作する（未ログイン・ログイン中） |
+| ブラウザ（smoke） | Playwright | デプロイした実際の環境を、未ログインで読むだけ確かめる |
 
-```tsx:client/app/page.tsx
-const extractYoutubeId = (url: string) => {
-  if (!url) return null;
+静的書き出しでしか出ないエラー（サーバー専用の機能を使ってしまうなど）を PR の段階で見つけるため、CI でビルドまで行います。
 
-  const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
-  const matches = url.match(regex);
+#### 監視と費用
 
-  if (matches && matches[1]) {
-    return matches[1];
-  }
+- CloudWatch アラーム（Lambda のエラー、API の 5xx）を SNS でメール通知します
+- AWS Budgets で、月の実績と予測が $5・$10 を超えたら通知します
+- 費用の見込みは月 $0.5 前後です（主に API Gateway。DynamoDB は prod だけ上限付きのオンデマンド）
 
-  if (url.length === 11) {
-    return url;
-  }
+### 開発の進め方
 
-  return null;
-};
+- **仕様と判断を先に文書にする**：実装の仕様は [`decide_docs/`](decide_docs/README.md)、判断の理由は [`docs/adr/`](docs/adr/README.md) に書きます。決まっていないことと決めたことの記録は [`90-open-decisions.md`](decide_docs/90-open-decisions.md) にまとめ、判断を変えたときは理由と日付を残します
+- **AI と協働して実装する**：実装には Claude Code を使っています。調査・影響範囲の洗い出し・設計の初期案は AI に任せ、その理由が正しいかの確認、漏れのレビュー、最終的な判断は自分が行います。そのため、AI の出力を機械的に確かめられるように、型・テスト・E2E・デプロイ後の確認を先に整えました
+- **1つの変更を1つの PR にする**：main に入ったものは自動で dev に出て、prod は承認してから出ます
+
+### リポジトリ構成とコマンド
+
+```
+TABTube/
+├─ apps/
+│  ├─ web/       利用者向けの Web（Next.js の静的書き出し、Tailwind CSS v4、TanStack Query）
+│  ├─ admin/     管理画面（Vite ＋ React。非公開）
+│  ├─ api/       API（Hono）と定期処理の Lambda
+│  └─ e2e/       Playwright（flows と smoke）
+├─ packages/
+│  └─ shared/    型・zod のスキーマ・正規化・タイトルの解析（Web と API で共有）
+├─ infra/        AWS CDK（dev と prod）
+├─ scripts/
+│  └─ migrate/   旧データ（Neon）を DynamoDB に移したスクリプト（完了済み）
+├─ decide_docs/  実装仕様の確定版
+└─ docs/adr/     設計判断の記録
 ```
 
-### 動画タイトル解析スクリプト
-YouTube Data APIを使用してチャンネルから動画を一括取得し、日本語のTAB譜動画特有のタイトル形式（【TAB譜】曲名/アーティスト名【楽器】）を解析して自動的にデータベースに登録するスクリプトを実装しました [2-cite-7](#2-cite-7) 。
+pnpm のワークスペースです（Node.js 22。`corepack enable` で pnpm を使います）。
 
-```js:scripts/legacy/import_videos.js
-function parseTitle(title) {
-  const lastBracketMatch = title.match(/【([^】]+)】\s*$/);
-  if (!lastBracketMatch) return null;
-  const instrumentStr = lastBracketMatch[1];
-
-  const firstClose = title.indexOf('】');
-  const lastOpen = title.lastIndexOf('【');
-  if (firstClose === -1 || lastOpen === -1 || firstClose >= lastOpen) return null;
-
-  const middle = title.slice(firstClose + 1, lastOpen).trim();
-
-  const slashIdx = middle.search(/[\/／]/);
-  if (slashIdx === -1) return null;
-
-  const songTitle = middle.slice(0, slashIdx).trim();
-  const artistName = middle.slice(slashIdx + 1).trim();
-  if (!songTitle || !artistName) return null;
-
-  const instruments = [];
-  if (instrumentStr.includes('ギター')) instruments.push('ギター');
-  if (instrumentStr.includes('ベース')) instruments.push('ベース');
-  if (instruments.length === 0) return null;
-
-  return { title: songTitle, artist_name: artistName, instruments };
-}
+```bash
+pnpm install
+pnpm lint            # ESLint
+pnpm format:check    # Prettier
+pnpm typecheck       # 各パッケージの型チェック
+pnpm test            # 各パッケージの Vitest
+pnpm --filter @tabtube/web dev   # Web（localhost:3000）。/api と /catalog は dev 環境へ転送する
+pnpm --filter @tabtube/e2e build:web && pnpm --filter @tabtube/e2e flows   # ブラウザでの通しの確認
 ```
 
-## 今後の開発
+| 分類 | 技術 |
+| --- | --- |
+| 言語 | TypeScript 6.0 |
+| フロント | Next.js 16 / React 19 / Tailwind CSS v4 / TanStack Query / Amplify（Auth） |
+| API | Hono / zod / AWS SDK v3 |
+| インフラ | AWS CDK（CloudFront、S3、API Gateway、Lambda、DynamoDB、Cognito、EventBridge Scheduler、SSM、WAF、CloudWatch） |
+| テスト | Vitest / Testing Library / Playwright / DynamoDB Local |
+| CI/CD | GitHub Actions（OIDC） |
 
-- 動画の評価・コメント機能
-- CI/CDパイプラインの構築
-- ER図の更新（favorites・playlists・playlist_videosテーブルの追加）
-- インフラ構成図の更新（Supabase・Neonの追加）
+### 既知の限界と今後
+
+- **検索の規模**：カタログは全件を配る方式なので、約2万件（gzip 後で数百 KB）を超えたらサーバー側の検索に切り替えを検討します
+- **共有リンクのプレビュー**：静的書き出しなので、動画ごとの OGP を出すには別の仕組みが必要です
+- **アクセスパターンの追加**：DynamoDB はキーを先に決める設計なので、新しい切り口の一覧が必要になったら GSI の追加やデータの持ち方の変更が必要です
+- **今後の機能**：練習の記録（どの曲をどの速度まで弾けたか）
