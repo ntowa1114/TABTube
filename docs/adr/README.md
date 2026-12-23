@@ -11,5 +11,6 @@
 | [0001](0001-aws-serverless.md) | AWS サーバーレス構成に移行する | 採用 |
 | [0002](0002-dynamodb-single-table.md) | DB を DynamoDB のシングルテーブルに統合する | 採用 |
 | [0003](0003-static-export.md) | フロントは Next.js の静的書き出しで配信する | 採用 |
+| [0004](0004-channel-ingest.md) | TAB 譜動画を、登録したチャンネルから毎日自動で取り込む | 採用 |
 
 実装の細部は [`decide_docs/`](../../decide_docs/README.md) にあります。

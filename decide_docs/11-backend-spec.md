@@ -91,6 +91,10 @@ TABTube/
 | YouTube検索キャッシュ | `YTQ#{正規化した検索語}#{tab:0/1}` | `RESULT` | items[], ttl（24時間） | — |
 | 検索回数 | `USER#{sub}` | `QUOTA#{yyyy-mm-dd}` | count, ttl（2日） | — |
 | 設定 | `USER#{sub}` | `SETTINGS` | settings（localStorage のキーと値。40個まで、値は500文字まで）, updatedAt | — |
+| 取り込むチャンネル | `CHANNEL#{channelId}` | `META` | title, uploadsPlaylistId, slashOrder(`song-artist`/`artist-song`), defaultInstruments[], tabOnly, enabled, backfilled, seenUntil（ここまでの公開日時は読んだ）, lastCheckedAt, createdAt, updatedAt | `CHANNELS` / `{channelId}`（一覧用） |
+| 取り込み待ち | `INGESTQ#{channelId}` | `{publishedAt}#{youtubeId}` | youtubeId, channelId, title, publishedAt | — |
+| 取り込みの要確認 | `INGEST#REVIEW` | `VIDEO#{youtubeId}` | channelId, channelTitle, ytTitle, reason(`parse_failed`/`no_instrument`/`short`/`conflict`), createdAt | — |
+| 取り込みの状態 | `INGEST#STATE` | `META` | lastChannelId, lastArtistNorm（前回最後に登録した動画）, lastRunAt | — |
 
 ID は ULID（`playlistId`、`loopId`、`itemId`、`artistId`）。並び順の `pos` は fractional indexing（`fractional-indexing` パッケージ）の文字列。
 
@@ -184,6 +188,10 @@ interface Catalog {
 | `GET /admin/videos?q=&status=` | 管理者 | 一覧（動画とアーティストを1回の Scan で読んで絞り込み。件数が小さい前提） |
 | `GET /admin/artists` | 管理者 | 全員の名前・読み・別名・動画の件数（Scan） |
 | `PATCH /admin/artists/{artistId}` / `POST /admin/artists/merge` | 管理者 | 編集、統合（動画の artistId を付け替え、索引を移す） |
+| `GET /admin/channels` | 管理者 | 取り込むチャンネルと、取り込み待ちの本数（GSI1 `CHANNELS`） |
+| `POST /admin/channels` | 管理者 | `{ channel, slashOrder?, defaultInstruments?, tabOnly? }`。`channel` は @ハンドル・URL・チャンネルID。`channels.list`（1ユニット）で確かめる。登録済みなら409 |
+| `PATCH /admin/channels/{channelId}` | 管理者 | `{ enabled?, slashOrder?, defaultInstruments?, tabOnly? }` |
+| `GET /admin/ingest/review` / `DELETE /admin/ingest/review/{youtubeId}` | 管理者 | 自動では登録しなかった動画の一覧と、確認済みにする（登録は Web の URL からの登録で行う） |
 
 `packages/shared` の zod スキーマで共通化する入力の制約：曲名・アーティスト名1〜100文字、楽器1〜5個（重複なし）、プレイリスト名1〜50文字、区間名0〜30文字、メモ0〜200文字、`startSec < endSec`（差0.1以上）、youtubeId は `/^[A-Za-z0-9_-]{11}$/`。
 
@@ -202,6 +210,20 @@ interface Catalog {
 | --- | --- | --- |
 | カタログ生成 | 変更時（30秒まとめ）＋毎時 | 上記4 |
 | YouTube 再取得 | 毎日 4:00 JST | `ytFetchedAt` が25日より古い動画を50件ずつ `videos.list` で取り直し、ytTitle・ytChannel・ytDurationSec を更新。消えた・非公開・埋め込み不可・子ども向けになった動画は `status = 'unavailable'` にする（再び見られるようになったら `active` に戻す）。1日のユニット消費をログに出す |
+| チャンネルからの取り込み | 毎日 6:00 JST | [ADR 0004](../docs/adr/0004-channel-ingest.md)。下記 |
+
+### チャンネルからの取り込み（`tabtube-{stage}-ingest`）
+
+1. **見つける**：有効なチャンネルのアップロード一覧を `playlistItems.list` で新しい順に読む。初回（`backfilled = false`）は最後のページまで、2回目からは `seenUntil` 以前の動画が出たページで止める。`tabOnly` ならタイトルに【TAB】などがあるものだけ。`VIDEO#` を BatchGet して、登録済みのものは除き、`INGESTQ#` に入れる
+2. **選ぶ**：各チャンネルの待ち行列を新しい順に読み、前回最後のチャンネルの次からチャンネルを順番に回して並べる。`videos.list` で登録できるか確かめ、`parseTitle`（チャンネルの `slashOrder`）で曲名・アーティスト・楽器を出す。楽器がなければ `defaultInstruments`
+   - 見られない（`unavailableReason`）・登録済み → 待ち行列から消す
+   - 解析できない・楽器がない・60秒以下・アーティスト名の重複 → `INGEST#REVIEW` に移す
+3. **並べる**：直前と同じチャンネルは置かない。同じアーティストも、ほかに置けるものがあれば続けない。置けなくなったら、残りは次の回へ
+4. **登録する**：1本ずつ、利用者の登録と同じ書き込み（`createdBy = 'ingest'`、GSI1 は `CREATOR#ingest`）。書き込みは環境変数 `INGEST_WRITE_UNITS`（prod 40、dev 4。1本10ユニットとみなす）の速さに抑える。最後に登録したチャンネルとアーティストを `INGEST#STATE` に書く
+
+- 1回の上限は `INGEST_DAILY_LIMIT`（30本）。手動で `{"limit": n}` を渡すと、その本数まで（リリース前に昔の動画をまとめて入れる用。1回2,000本・10分ほど）。Lambda の残り時間が1分を切ったら止めて状態を保存する
+- ログに `discovered`・`registered`・`review`・`dropped`・`deferred`・`remaining`・`unitsUsed` を出す
+- `quotaExceeded` のときはその日の処理をやめる（エラーとして通知）。それ以外のチャンネルごとのエラーはログに残して次のチャンネルへ
 
 ## 8. ローカル開発
 
