@@ -250,3 +250,40 @@ export const settingsSchema = z
   .refine((settings) => Object.keys(settings).length <= SETTINGS_LIMIT, '設定が多すぎます');
 export const putSettingsSchema = z.object({ settings: settingsSchema });
 export type Settings = z.infer<typeof settingsSchema>;
+
+// ---- チャンネルからの取り込み（管理者） ----
+
+/** YouTube のチャンネルID（UC で始まる24文字） */
+export const channelIdSchema = z
+  .string()
+  .regex(/^UC[A-Za-z0-9_-]{22}$/, 'チャンネルIDが正しくありません');
+
+/** タイトルの「A / B」の順番。チャンネルごとに決まっている */
+export const SLASH_ORDERS = ['song-artist', 'artist-song'] as const;
+export const slashOrderSchema = z.enum(SLASH_ORDERS);
+
+const channelSettings = {
+  slashOrder: slashOrderSchema,
+  /** タイトルに楽器がないときに使う楽器（空ならタイトルにないものは要確認に回す） */
+  defaultInstruments: z
+    .array(instrumentSchema)
+    .max(INSTRUMENTS.length)
+    .refine((list) => new Set(list).size === list.length, '楽器が重複しています'),
+  /** タイトルに【TAB】などがある動画だけを取り込む */
+  tabOnly: z.boolean(),
+};
+
+export const addChannelSchema = z.object({
+  /** @ハンドル、チャンネルの URL、チャンネルID のどれか */
+  channel: text(1, 200),
+  slashOrder: channelSettings.slashOrder.default('song-artist'),
+  defaultInstruments: channelSettings.defaultInstruments.default([]),
+  tabOnly: channelSettings.tabOnly.default(true),
+});
+export type AddChannelInput = z.infer<typeof addChannelSchema>;
+
+export const updateChannelSchema = z
+  .object({ ...channelSettings, enabled: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, '変更する項目がありません');
+export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;

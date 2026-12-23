@@ -13,13 +13,14 @@ import {
   type CreateVideoInput,
   type Instrument,
   type ParsedTitle,
+  type ParseTitleOptions,
   type AdminUpdateVideoInput,
   type VideoStatus,
 } from '@tabtube/shared';
 import type { AuthUser } from '../auth';
 import { failedConditionIndexes, isConditionalCheckFailed } from '../db/errors';
 import { keys } from '../db/keys';
-import type { Deps } from '../deps';
+import type { DataDeps, Deps } from '../deps';
 import { HttpError } from '../errors';
 import { UNAVAILABLE_MESSAGES, unavailableReason, type YouTubeVideo } from '../youtube/client';
 
@@ -80,7 +81,7 @@ function toDto(video: VideoItem, artist: ArtistItem | undefined, user?: AuthUser
   };
 }
 
-export async function getVideoItem(deps: Deps, youtubeId: string) {
+export async function getVideoItem(deps: Pick<DataDeps, 'db'>, youtubeId: string) {
   const res = await deps.db.doc.send(
     new GetCommand({ TableName: deps.db.table, Key: keys.video(youtubeId) }),
   );
@@ -95,7 +96,10 @@ export async function getArtistItem(deps: Deps, artistId: string) {
 }
 
 /** 正規化した名前から、既存のアーティストIDを引く（名前・別名の索引） */
-async function findArtistIdsByNorms(deps: Deps, norms: string[]): Promise<Map<string, string>> {
+async function findArtistIdsByNorms(
+  deps: Pick<DataDeps, 'db'>,
+  norms: string[],
+): Promise<Map<string, string>> {
   const unique = [...new Set(norms.filter(Boolean))];
   const found = new Map<string, string>();
   if (unique.length === 0) return found;
@@ -191,24 +195,7 @@ export async function lookupYouTube(deps: Deps, youtubeId: string, user: AuthUse
     ? toDto(existing, await getArtistItem(deps, existing.artistId), user)
     : null;
 
-  let suggestion: YouTubeLookup['suggestion'] = null;
-  const parsed = yt ? parseTitle(yt.title) : null;
-  if (parsed) {
-    // 「A / B」はタイトルだけでは順番が決まらないので、既存のアーティストに当たる側をアーティストにする
-    const songNorm = normalize(parsed.songTitle);
-    const artistNorm = normalize(parsed.artistName);
-    const known = await findArtistIdsByNorms(deps, [songNorm, artistNorm]);
-    if (!known.has(artistNorm) && known.has(songNorm)) {
-      suggestion = {
-        songTitle: parsed.artistName,
-        artistName: parsed.songTitle,
-        instruments: parsed.instruments,
-        artistId: known.get(songNorm)!,
-      };
-    } else {
-      suggestion = { ...parsed, artistId: known.get(artistNorm) ?? null };
-    }
-  }
+  const suggestion = yt ? await suggestFromTitle(deps, yt.title) : null;
 
   const lookup: YouTubeLookup = {
     youtubeId,
@@ -223,6 +210,31 @@ export async function lookupYouTube(deps: Deps, youtubeId: string, user: AuthUse
   return lookup;
 }
 
+/**
+ * タイトルから曲名・アーティスト・楽器を推定する。
+ * 「A / B」はタイトルだけでは順番が決まらないので、既存のアーティストに当たる側をアーティストにする
+ */
+export async function suggestFromTitle(
+  deps: Pick<DataDeps, 'db'>,
+  title: string,
+  options: Pick<ParseTitleOptions, 'slashOrder'> = {},
+): Promise<YouTubeLookup['suggestion']> {
+  const parsed = parseTitle(title, options);
+  if (!parsed) return null;
+  const songNorm = normalize(parsed.songTitle);
+  const artistNorm = normalize(parsed.artistName);
+  const known = await findArtistIdsByNorms(deps, [songNorm, artistNorm]);
+  if (!known.has(artistNorm) && known.has(songNorm)) {
+    return {
+      songTitle: parsed.artistName,
+      artistName: parsed.songTitle,
+      instruments: parsed.instruments,
+      artistId: known.get(songNorm)!,
+    };
+  }
+  return { ...parsed, artistId: known.get(artistNorm) ?? null };
+}
+
 // ---- アーティストの解決 -------------------------------------------------------
 
 interface ResolvedArtist {
@@ -234,7 +246,7 @@ interface ResolvedArtist {
 }
 
 async function resolveArtist(
-  deps: Deps,
+  deps: Pick<DataDeps, 'db' | 'newId'>,
   ref: CreateVideoInput['artist'],
   now: string,
 ): Promise<ResolvedArtist> {
@@ -298,7 +310,20 @@ async function resolveArtist(
 export async function createVideo(deps: Deps, input: CreateVideoInput, user: AuthUser) {
   const yt = await fetchYouTube(deps, input.youtubeId);
   assertRegistrable(yt);
+  await insertVideo(deps, input, yt, user.sub);
+  return getVideo(deps, input.youtubeId, user);
+}
 
+/**
+ * 動画を書き込む（利用者の登録と、チャンネルからの取り込みで共通）。
+ * 登録できるかは呼ぶ側で確かめておく。すでにあれば conflict
+ */
+export async function insertVideo(
+  deps: Pick<DataDeps, 'db' | 'now' | 'newId'>,
+  input: CreateVideoInput,
+  yt: YouTubeVideo,
+  createdBy: string,
+) {
   const now = deps.now().toISOString();
   const artist = await resolveArtist(deps, input.artist, now);
   const video: VideoItem = {
@@ -314,10 +339,10 @@ export async function createVideo(deps: Deps, input: CreateVideoInput, user: Aut
     ytChannel: yt.channelTitle,
     ytDurationSec: yt.durationSec ?? undefined,
     ytFetchedAt: now,
-    createdBy: user.sub,
+    createdBy,
     createdAt: now,
     updatedAt: now,
-    ...keys.creatorGsi(user.sub, now),
+    ...keys.creatorGsi(createdBy, now),
   };
   const table = deps.db.table;
   const items: TransactItem[] = [
@@ -346,7 +371,6 @@ export async function createVideo(deps: Deps, input: CreateVideoInput, user: Aut
     }
     throw new HttpError('conflict', 'アーティスト名か別名が、他のアーティストと重複しています');
   }
-  return getVideo(deps, input.youtubeId, user);
 }
 
 // ---- 編集・楽器の追加 ---------------------------------------------------------

@@ -22,7 +22,7 @@ export interface JobsStackProps extends StackProps {
   alertTopic: sns.ITopic;
 }
 
-/** 11-backend-spec.md §7 の定期ジョブ（カタログ生成、YouTube の再取得） */
+/** 11-backend-spec.md §7 の定期ジョブ（カタログ生成、YouTube の再取得、チャンネルからの取り込み） */
 export class JobsStack extends Stack {
   constructor(scope: Construct, id: string, props: JobsStackProps) {
     super(scope, id, props);
@@ -102,21 +102,7 @@ export class JobsStack extends Stack {
       },
     });
     props.table.grantReadWriteData(refreshFn);
-    refreshFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        actions: ['ssm:GetParameter'],
-        resources: [
-          `arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${youtubeKeyParam}`,
-        ],
-      }),
-    );
-    refreshFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        actions: ['kms:Decrypt'],
-        resources: ['*'],
-        conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } },
-      }),
-    );
+    this.grantYouTubeKey(refreshFn, youtubeKeyParam);
 
     new scheduler.Schedule(this, 'RefreshDaily', {
       scheduleName: `tabtube-${stage}-refresh-daily`,
@@ -135,5 +121,58 @@ export class JobsStack extends Stack {
       evaluationPeriods: 1,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     }).addAlarmAction(new actions.SnsAction(props.alertTopic));
+
+    // ---- チャンネルからの取り込み（毎日 6:00 JST。ADR 0004） ----
+    const ingestFn = createNodeFunction(this, 'IngestFunction', {
+      functionName: `tabtube-${stage}-ingest`,
+      entry: 'apps/api/src/jobs/ingest-handler.ts',
+      // リリース前に手動で数千本を入れるときに、書き込みの速さを抑えて流すため
+      timeout: Duration.minutes(15),
+      environment: {
+        TABLE_NAME: props.table.tableName,
+        YOUTUBE_API_KEY_PARAM: youtubeKeyParam,
+        INGEST_DAILY_LIMIT: '30',
+        // prod はテーブルの上限（毎秒50。A-15）、dev はプロビジョンドの 5 WCU に収める
+        INGEST_WRITE_UNITS: stage === 'prod' ? '40' : '4',
+      },
+    });
+    props.table.grantReadWriteData(ingestFn);
+    this.grantYouTubeKey(ingestFn, youtubeKeyParam);
+
+    new scheduler.Schedule(this, 'IngestDaily', {
+      scheduleName: `tabtube-${stage}-ingest-daily`,
+      schedule: scheduler.ScheduleExpression.cron({
+        minute: '0',
+        hour: '6',
+        timeZone: TimeZone.ASIA_TOKYO,
+      }),
+      // 失敗しても翌日に続きから進むので、やり直さない
+      target: new schedulerTargets.LambdaInvoke(ingestFn, { retryAttempts: 0 }),
+    });
+
+    new cloudwatch.Alarm(this, 'IngestErrors', {
+      alarmName: `tabtube-${stage}-ingest-errors`,
+      metric: ingestFn.metricErrors({ period: Duration.hours(1), statistic: 'Sum' }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }).addAlarmAction(new actions.SnsAction(props.alertTopic));
+  }
+
+  /** SSM の YouTube の API キー（SecureString）を読めるようにする */
+  private grantYouTubeKey(fn: lambda.IFunction, param: string) {
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [`arn:${this.partition}:ssm:${this.region}:${this.account}:parameter${param}`],
+      }),
+    );
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['kms:Decrypt'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'kms:ViaService': `ssm.${this.region}.amazonaws.com` } },
+      }),
+    );
   }
 }

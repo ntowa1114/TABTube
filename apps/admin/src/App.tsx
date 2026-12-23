@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useReports } from './api';
 import { Artists } from './Artists';
+import { Ingest } from './Ingest';
 import { isAdmin } from './auth';
 import { Reports } from './Reports';
 import { Videos } from './Videos';
@@ -32,6 +33,7 @@ const TABS = [
   { id: 'reports', label: '通報', Content: Reports },
   { id: 'videos', label: '動画', Content: Videos },
   { id: 'artists', label: 'アーティスト', Content: Artists },
+  { id: 'ingest', label: '取り込み', Content: Ingest },
 ] as const;
 
 const tabOfUrl = () => TABS.find((t) => `#${t.id}` === window.location.hash) ?? TABS[0];
@@ -50,7 +52,9 @@ function Admin() {
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-title font-bold">管理</h1>
-          <p className="text-body text-muted">通報、動画、アーティストを管理します。</p>
+          <p className="text-body text-muted">
+            通報、動画、アーティスト、チャンネルからの取り込みを管理します。
+          </p>
         </div>
         <a href="/home/" className="py-2 text-body font-bold text-accent hover:underline">
           TABTubeへ

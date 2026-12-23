@@ -16,7 +16,7 @@ TABTube — YouTube上のギター/ベースTAB譜動画を検索・再生し、
 | --- | --- |
 | `apps/web` | 利用者向けの Web（Next.js の静的書き出し、Tailwind v4、TanStack Query） |
 | `apps/admin` | 管理画面（URL は公開しない。リポジトリ・PR・issue に書かない） |
-| `apps/api` | API と定期処理（カタログの書き出し、YouTube の情報の更新）の Lambda |
+| `apps/api` | API と定期処理（カタログの書き出し、YouTube の情報の更新、チャンネルからの動画の取り込み）の Lambda |
 | `apps/e2e` | Playwright。`flows`（API と YouTube は偽物）と `smoke`（実際の環境を読むだけ） |
 | `packages/shared` | 型・zod のスキーマ・タイトルの解析など、Web と API で共有するもの |
 | `infra` | AWS CDK。環境は dev と prod |
