@@ -3,12 +3,14 @@ import { sortInstruments } from './instruments';
 
 /**
  * YouTube の動画タイトルから曲名・アーティスト・楽器を推定する。
- * 旧取り込みスクリプト（3本。旧サイトの停止とともに削除）の規則を1つにまとめたもの。
+ * 旧取り込みスクリプト（3本。旧サイトの停止とともに削除）の規則を1つにまとめ、取り込むチャンネルの形を足したもの。
  *
  * 対応する形式（先頭の【TAB譜】【ベースTAB】などは取り除いてから解析する）
- * - アーティスト「曲名」
+ * - アーティスト「曲名」、アーティスト "曲名"、アーティスト /「曲名」
  * - 曲名 / アーティスト（既定。順番は slashOrder か isKnownArtist で切り替える）
  * - アーティスト - 曲名（前後に空白のあるハイフン。順番は hyphenOrder か isKnownArtist で切り替える）
+ * - 【アーティスト】曲名【TAB譜付】（先頭の括弧が TAB や楽器でないとき）
+ * - 曲名【TAB】アーティスト（TAB の括弧が間にあるとき）
  * - 全体が『』で囲まれているもの（例：『曲名 - アーティスト』【Guitar】）は、囲みの中を解析する
  *
  * 登録シートの初期値に使うので、楽器が見つからなくても曲名とアーティストが取れれば結果を返す。
@@ -31,9 +33,10 @@ export interface ParseTitleOptions {
   isKnownArtist?: (name: string) => boolean;
 }
 
-/** 【TAB】【TABS】【TAB譜】【ベースTAB】などを含むタイトルか */
+/** 【TAB】【TABS】【TAB譜】【ベースTAB】や、単語としての TAB・TAB譜（"曲名" TAB譜 | Jazz Guitar）を含むタイトルか */
 export function isTabTitle(title: string): boolean {
-  return /【[^】]*TAB/i.test(title.normalize('NFKC'));
+  const t = title.normalize('NFKC');
+  return /【[^】]*TAB/i.test(t) || /(?:^|[\s([|/])TABS?(?:譜)?(?=$|[\s)\]|/】])/i.test(t);
 }
 
 /** タイトルに含まれる楽器（表示順） */
@@ -92,15 +95,38 @@ export function parseTitle(title: string, options: ParseTitleOptions = {}): Pars
   const rest = normalized.replace(LEADING_TAB_RE, '').trim();
   // 『曲名 - アーティスト』【Guitar】 のように全体を『』で囲む形は、囲みの中だけを見る
   const body = rest.match(/^『([^』]+)』/)?.[1]?.trim() ?? rest;
+
+  // 【アーティスト】曲名【TAB譜付 / ギター弾いてみた】。曲名の側に「/」があれば、そちらを解析する
+  // 先頭の【ギター】【初心者向け】などの飾りは外してから読む
+  const lead = body.match(/^【([^】]+)】\s*([^【]+)/);
+  if (lead && isArtistBracket(lead[1]!)) {
+    const inner = lead[2]!.trim();
+    return inner.includes('/')
+      ? parseBody(inner, normalized, options)
+      : build(inner, lead[1]!, normalized);
+  }
+  return parseBody(lead ? body.slice(body.indexOf('】') + 1).trim() : body, normalized, options);
+}
+
+/** 先頭の【】がアーティスト名か（TAB・楽器・「弾いてみた」などの飾りでないか） */
+function isArtistBracket(text: string): boolean {
+  return (
+    !/TAB|弾いて|叩いて|cover|カバー|コピー|練習|full|ダウンロード|初心者|歌詞|再アップ|MV|PV|公式|解説|ライブ|live/i.test(
+      text,
+    ) && extractInstruments(text).length === 0
+  );
+}
+
+function parseBody(body: string, normalized: string, options: ParseTitleOptions) {
   const slashOrder = options.slashOrder ?? 'song-artist';
   const hyphenOrder = options.hyphenOrder ?? 'artist-song';
 
-  // アーティスト「曲名」（スラッシュより前に鍵括弧があるとき）
-  const quoteIdx = body.indexOf('「');
+  // アーティスト「曲名」・アーティスト "曲名"（スラッシュより前に括弧があるか、「/」のすぐ後に括弧があるとき）
+  const quoteIdx = body.search(/[「"“]/);
   const slashIdx = body.search(/\//);
-  const quote = body.match(/^(.+?)「(.+?)」/);
-  if (quote && (slashIdx === -1 || quoteIdx < slashIdx)) {
-    return build(quote[2]!, quote[1]!, normalized);
+  const quote = body.match(/^(.+?)\s*\/?\s*(?:「(.+?)」|"(.+?)"|“(.+?)”)/);
+  if (quote && (slashIdx === -1 || quoteIdx < slashIdx || /^[^/「"“]+\/\s*[「"“]/.test(body))) {
+    return build(quote[2] ?? quote[3] ?? quote[4]!, quote[1]!, normalized);
   }
 
   if (slashIdx !== -1) {
@@ -118,6 +144,10 @@ export function parseTitle(title: string, options: ParseTitleOptions = {}): Pars
       ? build(right, left, normalized)
       : build(left, right, normalized);
   }
+
+  // 曲名【TAB】アーティスト guitar cover
+  const mid = body.match(/^([^【]+?)\s*【[^】]*TAB[^】]*】\s*(.+)$/i);
+  if (mid) return build(mid[1]!, mid[2]!, normalized);
 
   return null;
 }

@@ -21,7 +21,7 @@ type SlashOrder = keyof typeof ORDERS;
 const REASONS: Record<ReviewVideo['reason'], string> = {
   parse_failed: 'タイトルから曲名とアーティストを読み取れない',
   no_instrument: 'タイトルに楽器がない',
-  short: 'ショート（60秒以下）',
+  short: 'ショート（60秒以下か #shorts）',
   conflict: 'アーティスト名が他と重複',
 };
 

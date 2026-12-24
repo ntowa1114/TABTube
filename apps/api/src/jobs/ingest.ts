@@ -28,6 +28,8 @@ import { arrange, roundRobin, type Last } from './ingest-order';
 export const INGEST_CREATOR = 'ingest';
 /** これ以下の長さはショートとみなし、要確認に回す */
 const SHORT_MAX_SEC = 60;
+/** 3分までのショートもあるので、タイトルの #shorts でも見分ける */
+const SHORTS_TAG_RE = /#shorts?\b/i;
 /**
  * 1本の登録で書く量の見積もり（書き込みユニット）。
  * 動画・集計・新しいアーティストと名前の索引（トランザクションなので2倍）、GSI、待ち行列の削除
@@ -246,7 +248,10 @@ async function register(
         result.dropped++;
         continue;
       }
-      if (yt.durationSec !== null && yt.durationSec <= SHORT_MAX_SEC) {
+      if (
+        SHORTS_TAG_RE.test(yt.title) ||
+        (yt.durationSec !== null && yt.durationSec <= SHORT_MAX_SEC)
+      ) {
         await toReview(deps, queue, channel, yt, 'short', result);
         continue;
       }

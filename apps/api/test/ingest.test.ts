@@ -115,6 +115,10 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
     const notEmbeddable = t.youtube.upload(c, videoId(3202), at(2), { embeddable: false });
     const noParse = t.youtube.upload(c, videoId(3203), at(3), { title: '【TAB譜】題名だけ' });
     const short = t.youtube.upload(c, videoId(3204), at(4), { durationSec: 45 });
+    const shortsTag = t.youtube.upload(c, videoId(3206), at(4), {
+      title: '【TAB】曲 / アーティスト #shorts',
+      durationSec: 120,
+    });
     // 「A - B」もチャンネルの順番（既定は 曲名 - アーティスト）で読む
     const hyphen = t.youtube.upload(c, videoId(3205), at(4), {
       title: '【TAB譜】『夏の歌 - 新しいバンド』【Guitar】',
@@ -125,10 +129,10 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
 
     const result = await ingest();
     expect(result).toMatchObject({
-      discovered: 5,
+      discovered: 6,
       registered: 2,
       dropped: 1,
-      review: 2,
+      review: 3,
       remaining: 0,
     });
     expect((await video(known))?.createdBy).toBe('someone');
@@ -143,6 +147,7 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
     expect(Object.fromEntries(review.items.map((r) => [r.youtubeId, r.reason]))).toEqual({
       [noParse]: 'parse_failed',
       [short]: 'short',
+      [shortsTag]: 'short',
     });
     expect((await admin.delete(`/admin/ingest/review/${short}`)).status).toBe(204);
     const queue = await db.doc.send(
