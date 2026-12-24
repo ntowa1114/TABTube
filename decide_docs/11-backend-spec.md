@@ -215,9 +215,9 @@ interface Catalog {
 ### チャンネルからの取り込み（`tabtube-{stage}-ingest`）
 
 1. **見つける**：有効なチャンネルのアップロード一覧を `playlistItems.list` で新しい順に読む。初回（`backfilled = false`）は最後のページまで、2回目からは `seenUntil` 以前の動画が出たページで止める。`tabOnly` ならタイトルに【TAB】などがあるものだけ。`VIDEO#` を BatchGet して、登録済みのものは除き、`INGESTQ#` に入れる
-2. **選ぶ**：各チャンネルの待ち行列を新しい順に読み、前回最後のチャンネルの次からチャンネルを順番に回して並べる。`videos.list` で登録できるか確かめ、`parseTitle`（チャンネルの `slashOrder`）で曲名・アーティスト・楽器を出す。楽器がなければ `defaultInstruments`
+2. **選ぶ**：各チャンネルの待ち行列を新しい順に読み、前回最後のチャンネルの次からチャンネルを順番に回して並べる。`videos.list` で登録できるか確かめ、`parseTitle`（チャンネルの `slashOrder` を「A / B」と「A - B」の両方に使う）で曲名・アーティスト・楽器を出す。楽器がなければ `defaultInstruments`
    - 見られない（`unavailableReason`）・登録済み → 待ち行列から消す
-   - 解析できない・楽器がない・60秒以下・アーティスト名の重複 → `INGEST#REVIEW` に移す
+   - 解析できない・楽器がない・ショート（60秒以下か、タイトルに `#shorts`）・アーティスト名の重複 → `INGEST#REVIEW` に移す
 3. **並べる**：直前と同じチャンネルは置かない。同じアーティストも、ほかに置けるものがあれば続けない。置けなくなったら、残りは次の回へ
 4. **登録する**：1本ずつ、利用者の登録と同じ書き込み（`createdBy = 'ingest'`、GSI1 は `CREATOR#ingest`）。書き込みは環境変数 `INGEST_WRITE_UNITS`（prod 40、dev 4。1本10ユニットとみなす）の速さに抑える。最後に登録したチャンネルとアーティストを `INGEST#STATE` に書く
 

@@ -115,22 +115,31 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
     const notEmbeddable = t.youtube.upload(c, videoId(3202), at(2), { embeddable: false });
     const noParse = t.youtube.upload(c, videoId(3203), at(3), { title: '【TAB譜】題名だけ' });
     const short = t.youtube.upload(c, videoId(3204), at(4), { durationSec: 45 });
+    const shortsTag = t.youtube.upload(c, videoId(3206), at(4), {
+      title: '【TAB】曲 / アーティスト #shorts',
+      durationSec: 120,
+    });
+    // 「A - B」もチャンネルの順番（既定は 曲名 - アーティスト）で読む
+    const hyphen = t.youtube.upload(c, videoId(3205), at(4), {
+      title: '【TAB譜】『夏の歌 - 新しいバンド』【Guitar】',
+    });
     const reversed = t.youtube.upload(d, videoId(3301), at(5), {
       title: '【TAB】バンド名 / 曲の名前',
     });
 
     const result = await ingest();
     expect(result).toMatchObject({
-      discovered: 4,
-      registered: 1,
+      discovered: 6,
+      registered: 2,
       dropped: 1,
-      review: 2,
+      review: 3,
       remaining: 0,
     });
     expect((await video(known))?.createdBy).toBe('someone');
     expect(await video(notEmbeddable)).toBeUndefined();
     // チャンネルの設定どおり「アーティスト / 曲名」、楽器がなければチャンネルの楽器
     expect(await video(reversed)).toMatchObject({ songTitle: '曲の名前', instruments: ['bass'] });
+    expect(await video(hyphen)).toMatchObject({ songTitle: '夏の歌', instruments: ['guitar'] });
 
     const review = (await (await admin.get('/admin/ingest/review')).json()) as {
       items: { youtubeId: string; reason: string }[];
@@ -138,6 +147,7 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
     expect(Object.fromEntries(review.items.map((r) => [r.youtubeId, r.reason]))).toEqual({
       [noParse]: 'parse_failed',
       [short]: 'short',
+      [shortsTag]: 'short',
     });
     expect((await admin.delete(`/admin/ingest/review/${short}`)).status).toBe(204);
     const queue = await db.doc.send(

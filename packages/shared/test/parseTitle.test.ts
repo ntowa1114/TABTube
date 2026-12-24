@@ -116,6 +116,74 @@ describe('parseTitle：既存のアーティストで順番を決める', () => 
   });
 });
 
+describe('parseTitle：『』で囲む形と、ハイフンの順番', () => {
+  it('全体が『』で囲まれていれば、囲みの中を解析する（括弧は曲名・アーティストに残さない）', () => {
+    expect(parseTitle('【TAB譜】『Security Blanket - Puffy』【Guitar TAB】')).toEqual({
+      songTitle: 'Puffy',
+      artistName: 'Security Blanket',
+      instruments: ['guitar'],
+    });
+  });
+
+  it('hyphenOrder: song-artist なら 曲名 - アーティスト', () => {
+    expect(
+      parseTitle('【TAB譜】『夏霞 - あたらよ』【Guitar】【ダウンロード可】', {
+        hyphenOrder: 'song-artist',
+      }),
+    ).toEqual({ songTitle: '夏霞', artistName: 'あたらよ', instruments: ['guitar'] });
+  });
+
+  it('既存のアーティストは hyphenOrder より優先', () => {
+    expect(
+      parseTitle('【TAB】Muse - Hysteria', {
+        hyphenOrder: 'song-artist',
+        isKnownArtist: (name) => name === 'Muse',
+      }),
+    ).toMatchObject({ songTitle: 'Hysteria', artistName: 'Muse' });
+  });
+});
+
+describe('parseTitle：取り込むチャンネルの形', () => {
+  it.each([
+    // akatsuki TABst.：曲名【TAB】アーティスト
+    ['more than words【TAB】羊文学 guitar cover', 'more than words', '羊文学'],
+    ['惑星メランコリー【TAB】THE BACK HORN ギターコピー', '惑星メランコリー', 'THE BACK HORN'],
+    // federico20：アーティスト /「曲名」
+    [
+      'Age Factory /「Sleep under star」【弾いてみた】【tab譜】【歌詞】#shorts',
+      'Sleep under star',
+      'Age Factory',
+    ],
+    [
+      '【tab譜】Age Factory 「Sleep under star」【ギター】【弾いてみた】（歌詞付）',
+      'Sleep under star',
+      'Age Factory',
+    ],
+    // ぶり大根：【アーティスト】曲名【TAB譜付】。曲名の側に「/」があればそちらを読む
+    [
+      '【BUMP OF CHICKEN】K（Sphery Rendezvous Ver.）【TAB譜付 / ギター弾いてみた】',
+      'K(Sphery Rendezvous Ver.)',
+      'BUMP OF CHICKEN',
+    ],
+    [
+      '【学マス】メタモルフォーゼ / 氷渡香名江【TAB/ギター弾いてみた】',
+      'メタモルフォーゼ',
+      '氷渡香名江',
+    ],
+    // 萩原健也：アーティスト "曲名" TAB譜
+    ['Cedar Walton "Head And Shoulders" TAB譜 | Jazz Guitar', 'Head And Shoulders', 'Cedar Walton'],
+  ])('%s', (title, songTitle, artistName) => {
+    expect(parseTitle(title)).toMatchObject({ songTitle, artistName });
+  });
+
+  it('先頭の【】が楽器や飾りなら、アーティストとみなさない', () => {
+    expect(parseTitle('【ギター】マリーゴールド / あいみょん【TAB】')).toMatchObject({
+      songTitle: 'マリーゴールド',
+      artistName: 'あいみょん',
+    });
+  });
+});
+
 describe('parseTitle：解析できないとき', () => {
   it('区切りがなければ null', () => {
     expect(parseTitle('【TAB】ただのタイトル ギター')).toBeNull();
@@ -139,8 +207,12 @@ describe('isTabTitle・extractInstruments', () => {
     ['【TAB譜】a/b【ギター】', true],
     ['【ベースTAB】a/b', true],
     ['【tabs】a/b', true],
-    ['a/b TAB', false],
+    ['a/b TAB', true],
+    ['Cedar Walton "Head And Shoulders" TAB譜 | Jazz Guitar', true],
+    ['HEY SMITH Goodbye (Guitar tab) - naka79', true],
     ['【弾いてみた】a/b', false],
+    ['Stab Me In The Back - X JAPAN', false],
+    ['TABLATURE の話', false],
   ])('%s → %s', (title, expected) => {
     expect(isTabTitle(title)).toBe(expected);
   });
