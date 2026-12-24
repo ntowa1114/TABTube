@@ -222,6 +222,7 @@ interface Catalog {
 4. **登録する**：1本ずつ、利用者の登録と同じ書き込み（`createdBy = 'ingest'`、GSI1 は `CREATOR#ingest`）。書き込みは環境変数 `INGEST_WRITE_UNITS`（prod 40、dev 4。1本10ユニットとみなす）の速さに抑える。最後に登録したチャンネルとアーティストを `INGEST#STATE` に書く
 
 - 1回の上限は `INGEST_DAILY_LIMIT`（30本）。手動で `{"limit": n}` を渡すと、その本数まで（リリース前に昔の動画をまとめて入れる用。1回2,000本・10分ほど）。Lambda の残り時間が1分を切ったら止めて状態を保存する
+- 書き込みの速さは、待ち行列への書き込み（25件ずつ、1件1ユニット）・要確認への移動（2ユニット）・登録（10ユニット）のすべてで `INGEST_WRITE_UNITS` に収める。Lambda の非同期の呼び出しのやり直しは0回（途中まで登録してから失敗したときに、1日の上限を超えて登録しないため。翌日に続きから進む）
 - ログに `discovered`・`registered`・`review`・`dropped`・`deferred`・`remaining`・`unitsUsed` を出す
 - `quotaExceeded` のときはその日の処理をやめる（エラーとして通知）。それ以外のチャンネルごとのエラーはログに残して次のチャンネルへ
 

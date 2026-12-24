@@ -176,6 +176,18 @@ describe('parseTitle：取り込むチャンネルの形', () => {
     expect(parseTitle(title)).toMatchObject({ songTitle, artistName });
   });
 
+  it.each([
+    [
+      '【TAB有・DL可】So Beautiful/Dizzy Sunfistベース弾いてみた 【ダウンロードは概要欄からどうぞ！】',
+      'So Beautiful',
+      'Dizzy Sunfist',
+    ],
+    ['【TAB】雨 / ペトロールズ - live ver (Guitar cover)', '雨', 'ペトロールズ'],
+    ['【TAB】Climax Night / Yogee New Waves (Guitar solo)', 'Climax Night', 'Yogee New Waves'],
+  ])('後ろの飾りを削る：%s', (title, songTitle, artistName) => {
+    expect(parseTitle(title)).toMatchObject({ songTitle, artistName });
+  });
+
   it('先頭の【】が楽器や飾りなら、アーティストとみなさない', () => {
     expect(parseTitle('【ギター】マリーゴールド / あいみょん【TAB】')).toMatchObject({
       songTitle: 'マリーゴールド',

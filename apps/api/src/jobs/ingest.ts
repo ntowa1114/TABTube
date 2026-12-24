@@ -82,6 +82,7 @@ interface Candidate {
 export async function runIngest(deps: DataDeps, options: IngestOptions): Promise<IngestResult> {
   const sleep = options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const clock = options.clock ?? Date.now;
+  const pace = createPacer(options.writeUnitsPerSecond, sleep, clock);
   const result: IngestResult = {
     channels: 0,
     discovered: 0,
@@ -99,7 +100,7 @@ export async function runIngest(deps: DataDeps, options: IngestOptions): Promise
 
   for (const channel of channels) {
     try {
-      result.discovered += await discover(deps, channel, result);
+      result.discovered += await discover(deps, channel, result, pace);
     } catch (err) {
       // 上限を使い切ったら、今日はこれ以上呼ばない
       if (err instanceof YouTubeApiError && err.reason === 'quotaExceeded') throw err;
@@ -111,7 +112,7 @@ export async function runIngest(deps: DataDeps, options: IngestOptions): Promise
   let last: Last = { channelId: state.lastChannelId, artistNorm: state.lastArtistNorm };
   try {
     if (options.limit > 0) {
-      last = await register(deps, channels, last, options, result, sleep, clock);
+      last = await register(deps, channels, last, options, result, pace, clock);
     }
   } finally {
     await putState(deps, last);
@@ -121,13 +122,30 @@ export async function runIngest(deps: DataDeps, options: IngestOptions): Promise
   return result;
 }
 
+/** 書き込みの速さを抑える。書く前に、その量（書き込みユニット）を渡して待つ */
+type Pacer = (units: number) => Promise<void>;
+
+function createPacer(
+  unitsPerSecond: number | undefined,
+  sleep: (ms: number) => Promise<void>,
+  clock: () => number,
+): Pacer {
+  if (!unitsPerSecond || !Number.isFinite(unitsPerSecond)) return async () => {};
+  let nextAt = clock();
+  return async (units) => {
+    const wait = nextAt - clock();
+    if (wait > 0) await sleep(wait);
+    nextAt = Math.max(nextAt, clock()) + (1000 * units) / unitsPerSecond;
+  };
+}
+
 // ---- 見つける -----------------------------------------------------------------
 
 /**
  * アップロード一覧を新しい順に読む。初回は最後のページまで、2回目からは前回読んだところまで。
  * 登録済みの動画は入れない
  */
-async function discover(deps: DataDeps, channel: ChannelItem, result: IngestResult) {
+async function discover(deps: DataDeps, channel: ChannelItem, result: IngestResult, pace: Pacer) {
   const found = new Map<string, { youtubeId: string; title: string; publishedAt: string }>();
   let seenUntil = channel.seenUntil ?? '';
   let pageToken: string | undefined;
@@ -157,10 +175,15 @@ async function discover(deps: DataDeps, channel: ChannelItem, result: IngestResu
       title: v.title,
       publishedAt: v.publishedAt,
     }));
-  await batchWriteAll(
-    deps.db,
-    items.map((item) => ({ PutRequest: { Item: { ...item } } })),
-  );
+  // 1項目は1ユニット（200バイトほど）。初回は数百件になるので、25件ずつ速さを抑えて書く
+  for (let i = 0; i < items.length; i += 25) {
+    const chunk = items.slice(i, i + 25);
+    await pace(chunk.length);
+    await batchWriteAll(
+      deps.db,
+      chunk.map((item) => ({ PutRequest: { Item: { ...item } } })),
+    );
+  }
 
   await deps.db.doc.send(
     new UpdateCommand({
@@ -211,7 +234,7 @@ async function register(
   start: Last,
   options: IngestOptions,
   result: IngestResult,
-  sleep: (ms: number) => Promise<void>,
+  pace: Pacer,
   clock: () => number,
 ): Promise<Last> {
   // 捨てるもの・要確認があっても足りるように、少し多めに見る
@@ -244,6 +267,7 @@ async function register(
       const channel = byId.get(queue.channelId)!;
       const yt = videos.get(queue.youtubeId);
       if (unavailableReason(yt) !== null || !yt) {
+        await pace(1);
         await removeQueue(deps, queue);
         result.dropped++;
         continue;
@@ -252,7 +276,7 @@ async function register(
         SHORTS_TAG_RE.test(yt.title) ||
         (yt.durationSec !== null && yt.durationSec <= SHORT_MAX_SEC)
       ) {
-        await toReview(deps, queue, channel, yt, 'short', result);
+        await toReview(deps, queue, channel, yt, 'short', result, pace);
         continue;
       }
       // チャンネルの順番の設定は「A / B」と「A - B」の両方に使う（1つのチャンネルは同じ書き方をする）
@@ -261,14 +285,14 @@ async function register(
         hyphenOrder: channel.slashOrder,
       });
       if (!suggestion) {
-        await toReview(deps, queue, channel, yt, 'parse_failed', result);
+        await toReview(deps, queue, channel, yt, 'parse_failed', result, pace);
         continue;
       }
       const instruments = suggestion.instruments.length
         ? suggestion.instruments
         : channel.defaultInstruments;
       if (instruments.length === 0) {
-        await toReview(deps, queue, channel, yt, 'no_instrument', result);
+        await toReview(deps, queue, channel, yt, 'no_instrument', result, pace);
         continue;
       }
       ready.push({
@@ -294,19 +318,12 @@ async function register(
 
   // 1本ずつ順に書く（createdAt がこの順になり、新着の並びになる）
   let last = start;
-  const interval =
-    options.writeUnitsPerSecond && Number.isFinite(options.writeUnitsPerSecond)
-      ? (1000 * WRITE_UNITS_PER_VIDEO) / options.writeUnitsPerSecond
-      : 0;
-  let nextAt = clock();
   for (const [index, c] of picked.entries()) {
     if (options.deadline !== undefined && clock() >= options.deadline) {
       result.deferred += picked.length - index;
       break;
     }
-    const wait = nextAt - clock();
-    if (wait > 0) await sleep(wait);
-    nextAt = Math.max(nextAt, clock()) + interval;
+    await pace(WRITE_UNITS_PER_VIDEO);
 
     try {
       await insertVideo(deps, c.input, c.yt, INGEST_CREATOR);
@@ -320,7 +337,7 @@ async function register(
         await removeQueue(deps, c.queue);
         result.dropped++;
       } else {
-        await toReview(deps, c.queue, c.channel, c.yt, 'conflict', result);
+        await toReview(deps, c.queue, c.channel, c.yt, 'conflict', result, pace);
       }
     }
   }
@@ -340,7 +357,10 @@ async function toReview(
   yt: YouTubeVideo,
   reason: ReviewReason,
   result: IngestResult,
+  pace: Pacer,
 ) {
+  // 要確認の追加と待ち行列の削除で2ユニット
+  await pace(2);
   const item: ReviewItem = {
     ...keys.ingestReview(queue.youtubeId),
     youtubeId: queue.youtubeId,

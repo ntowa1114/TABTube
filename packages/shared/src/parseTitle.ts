@@ -50,9 +50,10 @@ export function extractInstruments(title: string): Instrument[] {
   return sortInstruments(found);
 }
 
-// アーティスト名・曲名の後ろに付く余計な語（この語から後ろを削る）
+// アーティスト名・曲名の後ろに付く余計な語（この語から後ろを削る）。
+// 「- live ver」、括弧付きの「(Guitar cover)」、空白なしで続く「ベース弾いてみた」も削る
 const NOISE_RE =
-  /\s+(?:ギター|ベース|ドラム|guitar|bass|drums?|cover|カバー|弾いてみた|叩いてみた|練習|tabs?|full|アレンジ|arrange).*/i;
+  /(?:\s+[-‐–—]\s*(?:live|ライブ)\b|\s+[(（[]?(?:ギター|ベース|ドラム|guitar|bass|drums?|cover|カバー|弾いてみた|叩いてみた|練習|tabs?|full|アレンジ|arrange)|(?:ギター|ベース|ドラム)?(?:弾いてみた|叩いてみた)).*/i;
 const BRACKET_TAIL_RE = /\s*[【［[].*$/;
 const LEADING_TAB_RE = /^[【［[][^】］\]]*TAB[^】］\]]*[】］\]]\s*/i;
 const JAPANESE_RE = /[\u3040-\u9fff\uff00-\uffef]/;

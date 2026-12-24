@@ -418,6 +418,7 @@ describe('JobsStack', () => {
         }),
       },
     });
+    t.hasResourceProperties('AWS::Lambda::EventInvokeConfig', { MaximumRetryAttempts: 0 });
   });
 });
 

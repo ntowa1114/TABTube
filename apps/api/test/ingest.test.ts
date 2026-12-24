@@ -160,6 +160,26 @@ describe.skipIf(!testDb)('チャンネルからの取り込み（DynamoDB）', (
     expect(queue.Count).toBe(0);
   });
 
+  it('書き込みの速さを抑える（見つけた動画の書き込みも）', async () => {
+    const f = await addChannel(6);
+    for (let i = 0; i < 60; i++) t.youtube.upload(f, videoId(3500 + i), at(1 + (i % 28)));
+    let now = 0;
+    const slept: number[] = [];
+    const result = await runIngest(t.deps, {
+      limit: 0,
+      writeUnitsPerSecond: 10,
+      clock: () => now,
+      sleep: async (ms) => {
+        slept.push(ms);
+        now += ms;
+      },
+    });
+    expect(result).toMatchObject({ discovered: 60, registered: 0, remaining: 60 });
+    // 25件・25件・10件に分け、毎秒10ユニットなので、2回目と3回目の前に2.5秒ずつ待つ
+    expect(slept).toEqual([2500, 2500]);
+    await admin.patch(`/admin/channels/${f}`, { enabled: false });
+  });
+
   it('止めたチャンネルは読まず、同じチャンネルは2回登録できない', async () => {
     const e = await addChannel(5);
     t.youtube.upload(e, videoId(3401), at(1));
