@@ -20,11 +20,32 @@ export interface YouTubeSearchItem {
   publishedAt: string;
 }
 
+export interface YouTubeChannel {
+  id: string;
+  title: string;
+  /** アップロードした動画の再生リスト（UU…） */
+  uploadsPlaylistId: string;
+}
+
+export interface YouTubePlaylistItem {
+  youtubeId: string;
+  title: string;
+  /** 再生リストに入った日時（アップロード一覧では公開日時） */
+  publishedAt: string;
+}
+
 export interface YouTubeClient {
   /** 最大50件。見つからない（削除・非公開）動画は結果に含まれない */
   getVideos(ids: string[]): Promise<Map<string, YouTubeVideo>>;
   /** search.list（100ユニット）。埋め込みできる動画だけ、YouTube が返した順 */
   search(query: string): Promise<YouTubeSearchItem[]>;
+  /** channels.list（1ユニット）。ハンドル（@なし）かチャンネルID で引く。なければ null */
+  getChannel(ref: { handle: string } | { id: string }): Promise<YouTubeChannel | null>;
+  /** playlistItems.list（1ユニット、50件まで）。アップロード一覧は新しい順に返る */
+  listPlaylistItems(
+    playlistId: string,
+    pageToken?: string,
+  ): Promise<{ items: YouTubePlaylistItem[]; nextPageToken: string | null }>;
 }
 
 /** YouTube の検索 API が返すタイトルは HTML エスケープされている */
@@ -97,6 +118,21 @@ interface SearchListResponse extends ApiErrorBody {
       publishedAt?: string;
       thumbnails?: Record<string, { url?: string } | undefined>;
     };
+  }[];
+}
+
+interface ChannelsListResponse extends ApiErrorBody {
+  items?: {
+    id: string;
+    snippet?: { title?: string };
+    contentDetails?: { relatedPlaylists?: { uploads?: string } };
+  }[];
+}
+
+interface PlaylistItemsListResponse extends ApiErrorBody {
+  nextPageToken?: string;
+  items?: {
+    snippet?: { title?: string; publishedAt?: string; resourceId?: { videoId?: string } };
   }[];
 }
 
@@ -175,6 +211,46 @@ export function createYouTubeClient(getApiKey: () => Promise<string>): YouTubeCl
           },
         ];
       });
+    },
+    async getChannel(ref) {
+      keyPromise ??= getApiKey();
+      const params = new URLSearchParams({
+        part: 'snippet,contentDetails',
+        ...('handle' in ref ? { forHandle: ref.handle } : { id: ref.id }),
+        key: await keyPromise,
+      });
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/channels?${params}`);
+      const body = (await res.json()) as ChannelsListResponse;
+      if (!res.ok) throw toApiError(res.status, body);
+      const item = body.items?.[0];
+      const uploads = item?.contentDetails?.relatedPlaylists?.uploads;
+      if (!item || !uploads) return null;
+      return { id: item.id, title: item.snippet?.title ?? '', uploadsPlaylistId: uploads };
+    },
+    async listPlaylistItems(playlistId, pageToken) {
+      keyPromise ??= getApiKey();
+      const params = new URLSearchParams({
+        part: 'snippet',
+        playlistId,
+        maxResults: '50',
+        ...(pageToken && { pageToken }),
+        key: await keyPromise,
+      });
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?${params}`);
+      const body = (await res.json()) as PlaylistItemsListResponse;
+      if (!res.ok) throw toApiError(res.status, body);
+      const items = (body.items ?? []).flatMap((item) => {
+        const youtubeId = item.snippet?.resourceId?.videoId;
+        if (!youtubeId) return [];
+        return [
+          {
+            youtubeId,
+            title: item.snippet?.title ?? '',
+            publishedAt: item.snippet?.publishedAt ?? '',
+          },
+        ];
+      });
+      return { items, nextPageToken: body.nextPageToken ?? null };
     },
   };
 }

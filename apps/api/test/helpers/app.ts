@@ -1,7 +1,13 @@
 import { createApp } from '../../src/app';
 import type { Db } from '../../src/db/client';
 import type { Deps } from '../../src/deps';
-import type { YouTubeClient, YouTubeSearchItem, YouTubeVideo } from '../../src/youtube/client';
+import type {
+  YouTubeChannel,
+  YouTubeClient,
+  YouTubePlaylistItem,
+  YouTubeSearchItem,
+  YouTubeVideo,
+} from '../../src/youtube/client';
 
 export const config = {
   stage: 'test',
@@ -53,6 +59,62 @@ export class FakeYouTube implements YouTubeClient {
   async getVideos(ids: string[]) {
     this.calls++;
     return new Map(ids.flatMap((id) => (this.videos.has(id) ? [[id, this.videos.get(id)!]] : [])));
+  }
+
+  readonly channels = new Map<string, YouTubeChannel & { handle?: string }>();
+  /** 再生リストの中身（新しい順） */
+  readonly playlists = new Map<string, YouTubePlaylistItem[]>();
+  /** listPlaylistItems を呼んだ回数 */
+  playlistCalls = 0;
+
+  /** チャンネルを作る。アップロード一覧は UU＋ID の残り */
+  addChannel(id: string, opts: { title?: string; handle?: string } = {}) {
+    const channel = {
+      id,
+      title: opts.title ?? `チャンネル${id}`,
+      uploadsPlaylistId: `UU${id.slice(2)}`,
+      handle: opts.handle,
+    };
+    this.channels.set(id, channel);
+    this.playlists.set(channel.uploadsPlaylistId, []);
+    return channel;
+  }
+
+  /** アップロード一覧の先頭に足し、videos.list でも返るようにする */
+  upload(
+    channelId: string,
+    youtubeId: string,
+    publishedAt: string,
+    overrides: Partial<YouTubeVideo> = {},
+  ) {
+    const channel = this.channels.get(channelId)!;
+    const video = this.videos.get(
+      this.add(youtubeId, { channelTitle: channel.title, ...overrides }),
+    )!;
+    this.playlists.get(channel.uploadsPlaylistId)!.unshift({
+      youtubeId,
+      title: video.title,
+      publishedAt,
+    });
+    return youtubeId;
+  }
+
+  async getChannel(ref: { handle: string } | { id: string }) {
+    const found =
+      'id' in ref
+        ? this.channels.get(ref.id)
+        : [...this.channels.values()].find((c) => c.handle === ref.handle);
+    if (!found) return null;
+    return { id: found.id, title: found.title, uploadsPlaylistId: found.uploadsPlaylistId };
+  }
+
+  async listPlaylistItems(playlistId: string, pageToken?: string) {
+    this.playlistCalls++;
+    const all = this.playlists.get(playlistId);
+    if (!all) throw new Error('playlist not found');
+    const start = pageToken ? Number(pageToken) : 0;
+    const items = all.slice(start, start + 50);
+    return { items, nextPageToken: start + 50 < all.length ? String(start + 50) : null };
   }
 }
 

@@ -401,6 +401,24 @@ describe('JobsStack', () => {
       },
     });
   });
+
+  it('チャンネルからの取り込みは毎日 6:00（日本時間）、dev は書き込みを 5 WCU に収める', () => {
+    t.hasResourceProperties('AWS::Scheduler::Schedule', {
+      Name: 'tabtube-dev-ingest-daily',
+      ScheduleExpression: 'cron(0 6 * * ? *)',
+      ScheduleExpressionTimezone: 'Asia/Tokyo',
+    });
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'tabtube-dev-ingest',
+      Timeout: 900,
+      Environment: {
+        Variables: Match.objectLike({
+          YOUTUBE_API_KEY_PARAM: '/tabtube/dev/youtube-api-key',
+          INGEST_WRITE_UNITS: '4',
+        }),
+      },
+    });
+  });
 });
 
 describe('ApiStack の認証が任意のルート', () => {

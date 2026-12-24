@@ -26,6 +26,20 @@ export const keys = {
   report: (youtubeId: string, sub: string) => ({ PK: `REPORT#${youtubeId}`, SK: `BY#${sub}` }),
   reportSummary: (youtubeId: string) => ({ PK: `REPORT#${youtubeId}`, SK: 'SUMMARY' }),
   openReportsGsi: 'REPORTS#open',
+  /** 取り込むチャンネル（GSI1 の CHANNELS で一覧にする） */
+  channel: (channelId: string) => ({ PK: `CHANNEL#${channelId}`, SK: 'META' }),
+  channelsGsi: 'CHANNELS',
+  /** 取り込み待ちの動画。チャンネルごとのパーティションで、SK は公開日時の順 */
+  ingestQueuePk: (channelId: string) => `INGESTQ#${channelId}`,
+  ingestQueue: (channelId: string, publishedAt: string, youtubeId: string) => ({
+    PK: `INGESTQ#${channelId}`,
+    SK: `${publishedAt}#${youtubeId}`,
+  }),
+  /** 自動では登録できず、管理者に確かめてもらう動画 */
+  ingestReviewPk: 'INGEST#REVIEW',
+  ingestReview: (youtubeId: string) => ({ PK: 'INGEST#REVIEW', SK: `VIDEO#${youtubeId}` }),
+  /** 取り込みの状態（前回最後に登録したチャンネルとアーティスト） */
+  ingestState: { PK: 'INGEST#STATE', SK: 'META' },
   creatorGsi: (sub: string, createdAt: string) => ({
     GSI1PK: `CREATOR#${sub}`,
     GSI1SK: createdAt,
