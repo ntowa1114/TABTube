@@ -13,8 +13,8 @@ import { Button, ErrorText, Field, inputClass, ListState, rowClass, Thumb } from
 import { INSTRUMENT_LABELS } from './VideoActions';
 
 const ORDERS = {
-  'song-artist': '曲名 / アーティスト',
-  'artist-song': 'アーティスト / 曲名',
+  'song-artist': '曲名 / アーティスト（曲名 - アーティスト）',
+  'artist-song': 'アーティスト / 曲名（アーティスト - 曲名）',
 } as const;
 type SlashOrder = keyof typeof ORDERS;
 
@@ -90,11 +90,11 @@ function OrderSelect({
 }) {
   return (
     <label className="flex flex-col gap-1 text-body">
-      <span className="font-bold">「A / B」の順番</span>
+      <span className="font-bold">「A / B」「A - B」の順番</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as SlashOrder)}
-        className={`${inputClass} max-w-[240px]`}
+        className={`${inputClass} max-w-[360px]`}
       >
         {Object.entries(ORDERS).map(([v, label]) => (
           <option key={v} value={v}>

@@ -250,7 +250,11 @@ async function register(
         await toReview(deps, queue, channel, yt, 'short', result);
         continue;
       }
-      const suggestion = await suggestFromTitle(deps, yt.title, { slashOrder: channel.slashOrder });
+      // チャンネルの順番の設定は「A / B」と「A - B」の両方に使う（1つのチャンネルは同じ書き方をする）
+      const suggestion = await suggestFromTitle(deps, yt.title, {
+        slashOrder: channel.slashOrder,
+        hyphenOrder: channel.slashOrder,
+      });
       if (!suggestion) {
         await toReview(deps, queue, channel, yt, 'parse_failed', result);
         continue;

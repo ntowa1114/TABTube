@@ -8,7 +8,8 @@ import { sortInstruments } from './instruments';
  * 対応する形式（先頭の【TAB譜】【ベースTAB】などは取り除いてから解析する）
  * - アーティスト「曲名」
  * - 曲名 / アーティスト（既定。順番は slashOrder か isKnownArtist で切り替える）
- * - アーティスト - 曲名（前後に空白のあるハイフン）
+ * - アーティスト - 曲名（前後に空白のあるハイフン。順番は hyphenOrder か isKnownArtist で切り替える）
+ * - 全体が『』で囲まれているもの（例：『曲名 - アーティスト』【Guitar】）は、囲みの中を解析する
  *
  * 登録シートの初期値に使うので、楽器が見つからなくても曲名とアーティストが取れれば結果を返す。
  */
@@ -21,9 +22,11 @@ export interface ParsedTitle {
 export interface ParseTitleOptions {
   /** 「A / B」の並び。既定は 'song-artist'（曲名 / アーティスト） */
   slashOrder?: 'song-artist' | 'artist-song';
+  /** 「A - B」の並び。既定は 'artist-song'（アーティスト - 曲名） */
+  hyphenOrder?: 'song-artist' | 'artist-song';
   /**
    * 既存のアーティストか判定する関数。渡すと「A / B」「A - B」で、
-   * 片方だけが既存のアーティストならそちらをアーティストとみなす（slashOrder より優先）
+   * 片方だけが既存のアーティストならそちらをアーティストとみなす（slashOrder・hyphenOrder より優先）
    */
   isKnownArtist?: (name: string) => boolean;
 }
@@ -86,8 +89,11 @@ function build(songRaw: string, artistRaw: string, title: string): ParsedTitle |
 
 export function parseTitle(title: string, options: ParseTitleOptions = {}): ParsedTitle | null {
   const normalized = title.normalize('NFKC').trim();
-  const body = normalized.replace(LEADING_TAB_RE, '').trim();
+  const rest = normalized.replace(LEADING_TAB_RE, '').trim();
+  // 『曲名 - アーティスト』【Guitar】 のように全体を『』で囲む形は、囲みの中だけを見る
+  const body = rest.match(/^『([^』]+)』/)?.[1]?.trim() ?? rest;
   const slashOrder = options.slashOrder ?? 'song-artist';
+  const hyphenOrder = options.hyphenOrder ?? 'artist-song';
 
   // アーティスト「曲名」（スラッシュより前に鍵括弧があるとき）
   const quoteIdx = body.indexOf('「');
@@ -108,7 +114,7 @@ export function parseTitle(title: string, options: ParseTitleOptions = {}): Pars
   const hyphen = body.match(/^(.+?)\s+[-‐–—]\s+(.+)$/);
   if (hyphen) {
     const [, left, right] = hyphen as unknown as [string, string, string];
-    return decideOrder(left, right, 'artist-song', options.isKnownArtist) === 'artist-song'
+    return decideOrder(left, right, hyphenOrder, options.isKnownArtist) === 'artist-song'
       ? build(right, left, normalized)
       : build(left, right, normalized);
   }

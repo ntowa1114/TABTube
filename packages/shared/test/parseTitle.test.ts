@@ -116,6 +116,33 @@ describe('parseTitle：既存のアーティストで順番を決める', () => 
   });
 });
 
+describe('parseTitle：『』で囲む形と、ハイフンの順番', () => {
+  it('全体が『』で囲まれていれば、囲みの中を解析する（括弧は曲名・アーティストに残さない）', () => {
+    expect(parseTitle('【TAB譜】『Security Blanket - Puffy』【Guitar TAB】')).toEqual({
+      songTitle: 'Puffy',
+      artistName: 'Security Blanket',
+      instruments: ['guitar'],
+    });
+  });
+
+  it('hyphenOrder: song-artist なら 曲名 - アーティスト', () => {
+    expect(
+      parseTitle('【TAB譜】『夏霞 - あたらよ』【Guitar】【ダウンロード可】', {
+        hyphenOrder: 'song-artist',
+      }),
+    ).toEqual({ songTitle: '夏霞', artistName: 'あたらよ', instruments: ['guitar'] });
+  });
+
+  it('既存のアーティストは hyphenOrder より優先', () => {
+    expect(
+      parseTitle('【TAB】Muse - Hysteria', {
+        hyphenOrder: 'song-artist',
+        isKnownArtist: (name) => name === 'Muse',
+      }),
+    ).toMatchObject({ songTitle: 'Hysteria', artistName: 'Muse' });
+  });
+});
+
 describe('parseTitle：解析できないとき', () => {
   it('区切りがなければ null', () => {
     expect(parseTitle('【TAB】ただのタイトル ギター')).toBeNull();

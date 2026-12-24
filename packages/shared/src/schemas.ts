@@ -258,7 +258,7 @@ export const channelIdSchema = z
   .string()
   .regex(/^UC[A-Za-z0-9_-]{22}$/, 'チャンネルIDが正しくありません');
 
-/** タイトルの「A / B」の順番。チャンネルごとに決まっている */
+/** タイトルの「A / B」と「A - B」の順番。チャンネルごとに決まっている */
 export const SLASH_ORDERS = ['song-artist', 'artist-song'] as const;
 export const slashOrderSchema = z.enum(SLASH_ORDERS);
 

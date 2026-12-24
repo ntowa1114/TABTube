@@ -217,7 +217,7 @@ export async function lookupYouTube(deps: Deps, youtubeId: string, user: AuthUse
 export async function suggestFromTitle(
   deps: Pick<DataDeps, 'db'>,
   title: string,
-  options: Pick<ParseTitleOptions, 'slashOrder'> = {},
+  options: Pick<ParseTitleOptions, 'slashOrder' | 'hyphenOrder'> = {},
 ): Promise<YouTubeLookup['suggestion']> {
   const parsed = parseTitle(title, options);
   if (!parsed) return null;
