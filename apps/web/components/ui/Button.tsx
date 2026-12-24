@@ -72,6 +72,8 @@ interface ButtonLinkProps {
   size?: Size;
   icon?: LucideIcon;
   className?: string;
+  /** 一覧の「開く」など、同じ文字のボタンが並ぶときに何を開くかを読み上げる */
+  'aria-label'?: string;
   children: ReactNode;
 }
 
@@ -81,10 +83,11 @@ export function ButtonLink({
   size,
   icon: Icon,
   className,
+  'aria-label': ariaLabel,
   children,
 }: ButtonLinkProps) {
   return (
-    <Link href={href} className={buttonClass(variant, size, className)}>
+    <Link href={href} aria-label={ariaLabel} className={buttonClass(variant, size, className)}>
       {Icon && <Icon size={16} aria-hidden />}
       {children}
     </Link>
