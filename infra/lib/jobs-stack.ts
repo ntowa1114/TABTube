@@ -136,6 +136,9 @@ export class JobsStack extends Stack {
         INGEST_WRITE_UNITS: stage === 'prod' ? '40' : '4',
       },
     });
+    // Lambda の非同期の呼び出しは、失敗すると既定で2回やり直す。途中まで登録してから失敗すると、
+    // やり直しで1日の上限を超えて登録してしまうので、やり直さない（翌日に続きから進む）
+    ingestFn.configureAsyncInvoke({ retryAttempts: 0 });
     props.table.grantReadWriteData(ingestFn);
     this.grantYouTubeKey(ingestFn, youtubeKeyParam);
 
