@@ -257,21 +257,30 @@ describe('ApiStack', () => {
 describe('WebStack', () => {
   const t = template('tabtube-dev-web');
 
-  it('リリースするまでは検索結果に出さず、アクセス解析は本番だけにする', () => {
-    const code = (tpl: Template) =>
-      JSON.stringify(
-        Object.values(tpl.findResources('AWS::CloudFront::Function')).map(
-          (r) => (r as { Properties: { FunctionCode: unknown } }).Properties.FunctionCode,
-        ),
-      );
-    const prod = (context = {}) => template('tabtube-prod-web', { stage: 'prod', ...context });
-    expect(code(t)).toContain('content-security-policy');
-    expect(code(t)).toContain('x-robots-tag');
-    expect(code(prod())).toContain('x-robots-tag');
-    expect(code(prod({ 'searchable:prod': true }))).not.toContain('x-robots-tag');
-    // アクセス解析への通信は、本番だけ許可する
-    expect(code(prod())).toContain('cloudflareinsights.com');
-    expect(code(t)).not.toContain('cloudflareinsights.com');
+  it('検索結果に出すのは本番の独自ドメインだけ、アクセス解析は本番だけ', () => {
+    /** 応答時の関数を実際に動かして、付いたヘッダーを返す */
+    const headers = (tpl: Template, host: string) => {
+      const code = Object.values(tpl.findResources('AWS::CloudFront::Function'))
+        .map((r) => (r as { Properties: { FunctionCode: unknown } }).Properties.FunctionCode)
+        .find((c) => typeof c === 'string' && c.includes('content-security-policy')) as string;
+      const handler = new Function(`${code}; return handler;`)() as (event: unknown) => {
+        headers: Record<string, { value: string }>;
+      };
+      return handler({ request: { headers: { host: { value: host } } }, response: { headers: {} } })
+        .headers;
+    };
+    const domain = { name: 'tab-tube.com', hostedZoneId: 'Z1' };
+    const prod = (context = {}) =>
+      template('tabtube-prod-web', { stage: 'prod', 'domain:prod': domain, ...context });
+    const released = prod({ 'searchable:prod': true });
+    expect(headers(released, 'tab-tube.com')).not.toHaveProperty('x-robots-tag');
+    expect(headers(released, 'tab-tube.com')).toHaveProperty('content-security-policy');
+    expect(headers(released, 'x.cloudfront.net')['x-robots-tag']?.value).toBe('noindex');
+    expect(headers(prod(), 'tab-tube.com')['x-robots-tag']?.value).toBe('noindex');
+    expect(headers(t, 'x.cloudfront.net')['x-robots-tag']?.value).toBe('noindex');
+    const csp = (tpl: Template) => headers(tpl, 'tab-tube.com')['content-security-policy']?.value;
+    expect(csp(released)).toContain('cloudflareinsights.com');
+    expect(csp(t)).not.toContain('cloudflareinsights.com');
   });
 
   it('定額プランで使えない、自分で作るヘッダー・キャッシュの設定を使わない（#56）', () => {

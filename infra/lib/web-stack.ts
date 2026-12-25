@@ -36,7 +36,7 @@ export interface WebStackProps extends StackProps {
    * www は付けず、www.{name} は {name} へ転送する
    */
   domain?: { name: string; hostedZoneId: string };
-  /** 検索エンジンに載せるか。リリースするまでは載せない */
+  /** 検索エンジンに載せるか。載せるのは独自ドメインだけで、CloudFront の URL は載せない */
   searchable?: boolean;
   /** apps/web の書き出し先。存在しなければ Web のファイルは配置しない（synth のテスト用） */
   webOutDir?: string;
@@ -120,16 +120,20 @@ function handler(event) {
     const headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS;
     const extraHeaders: Record<string, string> = {
       'content-security-policy': buildCsp(props.authDomain, this.region, isProd),
-      ...(props.searchable ? {} : { 'x-robots-tag': 'noindex' }),
     };
+    const searchHost = props.searchable ? (props.domain?.name ?? '') : '';
     const addHeaders = new cloudfront.Function(this, 'HeadersFunction', {
       functionName: `tabtube-${props.stage}-headers`,
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`
 var HEADERS = ${JSON.stringify(extraHeaders)};
+var SEARCH_HOST = ${JSON.stringify(searchHost)};
 function handler(event) {
   var headers = event.response.headers;
   for (var name in HEADERS) headers[name] = { value: HEADERS[name] };
+  // 検索結果に出すのは独自ドメインだけ
+  var host = event.request.headers.host ? event.request.headers.host.value : '';
+  if (!SEARCH_HOST || host !== SEARCH_HOST) headers['x-robots-tag'] = { value: 'noindex' };
   return event.response;
 }`),
     });

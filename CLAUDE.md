@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-TABTube — YouTube上のギター/ベースTAB譜動画を検索・再生し、区間ループなどで練習するアプリ。AWS サーバーレス（CloudFront＋S3＋API Gateway＋Lambda＋DynamoDB＋Cognito）で動いている。独自ドメインを取ってリリースするまでは、検索結果に出さない（`decide_docs/90-open-decisions.md` の A-18）。
+TABTube — YouTube上のギター/ベースTAB譜動画を検索・再生し、区間ループなどで練習するアプリ。AWS サーバーレス（CloudFront＋S3＋API Gateway＋Lambda＋DynamoDB＋Cognito）で動いている。検索結果に出すのは本番の独自ドメイン（tab-tube.com）だけ（`decide_docs/90-open-decisions.md` の A-18）。
 
 旧アプリ（Next.js＋Neon＋Supabase、Vercel）は 2026-12-19 に停止し、コードもリポジトリから削除した（A-19）。必要なら git の履歴を見る。
 

@@ -37,7 +37,7 @@ test('robots.txt があり、ないページは 404、ログインが必要な A
   page,
   request,
 }) => {
-  // リリースするまでは検索結果に出さない。リリースするときに、この行を消す
+  // 検索結果に出すのは tab-tube.com だけ。ここで開く CloudFront の URL は、prod でも出さない
   expect((await request.get('/')).headers()['x-robots-tag']).toBe('noindex');
   expect(await (await request.get('/robots.txt')).text()).toContain('GPTBot');
   expect((await page.goto('/nai-page/'))?.status()).toBe(404);
