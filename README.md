@@ -118,37 +118,8 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 
 ### アーキテクチャ
 
-<!-- TODO: docs/architecture.drawio から書き出した docs/architecture.drawio.svg に差し替える（そのあと下の Mermaid は消す） -->
+<img width="2066" height="761" alt="AWSクラウド配信・動画基盤アーキテクチャ" src="https://github.com/user-attachments/assets/f97bb03f-6c70-4e14-a394-06bc6830de44" />
 
-```mermaid
-flowchart LR
-  user([ブラウザ])
-
-  subgraph edge[CloudFront（WAF）]
-    cf[配信の振り分け]
-  end
-
-  user --> cf
-  cf -- "ページ" --> s3web[(S3<br/>Web)]
-  cf -- "/catalog/*" --> s3cat[(S3<br/>カタログ JSON)]
-  cf -- "/api/*" --> apigw[API Gateway<br/>HTTP API]
-  apigw -- "JWT を検証" --> cognito[Cognito]
-  user -- "Google でログイン" --> cognito
-  apigw --> api[Lambda<br/>API（Hono）]
-  api --> ddb[(DynamoDB<br/>シングルテーブル)]
-  api --> yt[YouTube Data API]
-  ssm[SSM Parameter Store] -. "API キー" .-> api
-
-  ddb -- "Streams" --> catalog[Lambda<br/>カタログ生成]
-  sched[EventBridge Scheduler] --> catalog
-  sched --> refresh[Lambda<br/>YouTube 情報の再取得]
-  sched --> ingest[Lambda<br/>新着動画の取り込み]
-  catalog --> s3cat
-  refresh --> ddb
-  refresh --> yt
-  ingest --> ddb
-  ingest --> yt
-```
 
 - ページと検索用のカタログは CloudFront から返るので、閲覧に Lambda の起動待ちは発生しません。Lambda は主にログイン後の操作と YouTube の検索・登録で動きます
 - `/api/*` を同じドメインで API Gateway に振り分けるので、CORS の設定が要りません
