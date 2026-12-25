@@ -137,7 +137,7 @@ flowchart LR
   refresh --> yt
 ```
 
-- ページと検索用のカタログは CloudFront から返るので、閲覧に Lambda の起動待ちは発生しません。Lambda が動くのは、主にログイン後の操作と YouTube の検索・登録です
+- ページと検索用のカタログは CloudFront から返るので、閲覧に Lambda の起動待ちは発生しない。Lambda が動くのは、主にログイン後の操作と YouTube の検索・登録
 - `/api/*` を同じドメインで API Gateway に振り分けるので、CORS の設定が要りません
 - リージョンは東京（ap-northeast-1）。環境は dev と prod の2つで、どちらも CDK で作ります
 
