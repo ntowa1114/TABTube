@@ -142,19 +142,25 @@ test('プレイヤーのメニューを開くと、動画に重ならずに出�
   await openPlayer(page);
   const nav = page.getByRole('navigation', { name: 'メインメニュー' });
   await expect(nav).toHaveCount(0);
+  const before = await page.locator('iframe').boundingBox();
   await page.keyboard.press('m');
   await expect(nav).toBeVisible();
-  // PC：押し出しは開いた直後に1回で済ませる（幅を少しずつ広げない）。スマホは下のタブバーなので押し出さない
-  if (!isMobile) {
-    expect((await page.locator('iframe').boundingBox())!.x).toBeGreaterThanOrEqual(240);
-  }
   // 中身が滑り込み終わるまで待つ
   await page.waitForTimeout(300);
   const menu = (await nav.boundingBox())!;
   const video = (await page.locator('iframe').boundingBox())!;
+  // メニューを出しても、動画は動かない
+  expect(video).toEqual(before);
   const apart = menu.x + menu.width <= video.x || menu.y >= video.y + video.height;
   expect(apart).toBe(true);
   await page.keyboard.press('m');
+  await expect(nav).toHaveCount(0);
+  if (isMobile) return;
+
+  // 左端にカーソルを寄せると出て、離すと閉じる。メニューのない高さでも同じ
+  await page.mouse.move(5, 80);
+  await expect(nav).toBeVisible();
+  await page.mouse.move(400, 300);
   await expect(nav).toHaveCount(0);
 });
 

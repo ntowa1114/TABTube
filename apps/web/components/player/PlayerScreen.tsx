@@ -307,7 +307,8 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
       onPointerDown={() => {
         if (document.activeElement instanceof HTMLIFrameElement) document.activeElement.blur();
       }}
-      className="flex min-h-[calc(100dvh-3rem)] flex-col bg-surface pb-8 phone-landscape:grid phone-landscape:grid-cols-[55%_minmax(0,1fr)] phone-landscape:content-start lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,33vw,474px)] lg:content-start lg:gap-3 lg:px-5 lg:pt-3 lg:pb-5"
+      // PC の左の余白（64px。狭い画面では52px）には、細いメニュー（PlayerNav）を出す
+      className="flex min-h-[calc(100dvh-3rem)] flex-col bg-surface pb-8 phone-landscape:grid phone-landscape:grid-cols-[55%_minmax(0,1fr)] phone-landscape:content-start lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,33vw,474px)] lg:content-start lg:gap-3 lg:pt-3 lg:pr-5 lg:pb-5 lg:pl-16 lg:max-[1100px]:pr-3 lg:max-[1100px]:pl-13"
     >
       {active && video && <DocumentTitle name={video.songTitle} />}
       <InfoCard

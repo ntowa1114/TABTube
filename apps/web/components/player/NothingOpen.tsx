@@ -3,6 +3,7 @@
 import { ListMusic } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { LegalLinks } from '@/components/shell/LegalLinks';
 import { Thumbnail } from '@/components/Thumbnail';
 import { ButtonLink } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -118,6 +119,8 @@ export function NothingOpen() {
           ))}
         </Section>
       )}
+      {/* 規約類は全画面から辿れるようにする。スマホはマイページにある */}
+      <LegalLinks className="flex-wrap gap-x-4 max-lg:hidden" />
     </div>
   );
 }

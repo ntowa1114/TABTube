@@ -4,7 +4,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { playerUi, usePlayerUi } from '@/lib/player/ui';
-import { Sidebar, TabBar } from './Navigation';
+import { SlimNav, TabBar } from './Navigation';
 
 /** 左端にカーソルがとどまってから出すまでの時間。通りすぎただけでは出さない */
 const SHOW_DELAY = 80;
@@ -14,8 +14,9 @@ const hide = () => playerUi.set({ nav: false });
 
 /**
  * プレイヤーでは隠しているナビゲーション（02 §2「表示ルール」）。
- * PC は左端にカーソルを寄せるか M キー、タッチは端のつまみで出す。動画には重ねず、全体を右へ押し出す。
- * 幅を毎フレーム変えると動画ごと組み直されてカクつくので、押し出しは1回だけにして、中身は transform で動かす。
+ * PC は左端にカーソルを寄せるか M キー、タッチは端のつまみで出す。
+ * 左にいつも空けてある余白（PlayerScreen の lg:pl-16）に、細いメニューを浮かべる。
+ * 動画に重ねてはいけない（YouTube の規約）ので、幅は余白の中に収める。ほかの部品は動かさない。
  */
 export function PlayerSidebar({ pathname }: { pathname: string }) {
   const open = usePlayerUi((s) => s.nav);
@@ -64,7 +65,7 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
           <span className="h-14 w-1 rounded-r-pill bg-muted" />
         </button>
       </div>
-      {/* 開くときは先に幅を取り（押し出しは1回）、中身を左から滑り込ませる。閉じるときは引っ込み終わってから幅を戻す */}
+      {/* カーソルを受ける範囲は上から下まで取る（メニューの上下から離れても、閉じられるように） */}
       <div
         ref={ref}
         onPointerEnter={cancel}
@@ -77,14 +78,14 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hide();
         }}
         className={cx(
-          'hidden shrink-0 overflow-x-clip *:transition-[translate] *:duration-150 lg:flex',
+          'fixed top-12 bottom-0 left-0 z-10 hidden w-15 items-center max-[1100px]:w-12 pl-1 *:transition-[translate] *:duration-150 lg:flex',
           // 出し入れとも150ms。引っ込めるときは ease-standard を逆向きにし、出すときの逆再生に見せる
           open
-            ? 'w-60 *:translate-x-0 *:ease-standard'
-            : 'invisible w-0 transition-[width,visibility] delay-150 duration-0 *:-translate-x-full *:ease-[cubic-bezier(0.8,0,0.8,0.2)]',
+            ? '*:translate-x-0 *:ease-standard'
+            : 'invisible transition-[visibility] delay-150 duration-0 *:-translate-x-[calc(100%+4px)] *:ease-[cubic-bezier(0.8,0,0.8,0.2)]',
         )}
       >
-        <Sidebar pathname={pathname} compact />
+        <SlimNav pathname={pathname} />
       </div>
     </>
   );
