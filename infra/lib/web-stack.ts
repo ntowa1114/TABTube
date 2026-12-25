@@ -49,15 +49,18 @@ export interface WebStackProps extends StackProps {
  * Content-Security-Policy。
  * Next.js の静的書き出しはインラインスクリプト（RSC のデータ）を埋め込むので、script-src に
  * 'unsafe-inline' が必要（ページごとのハッシュはヘッダーの長さの上限を超える。90 の A-10）。
+ * アクセス解析（Cloudflare Web Analytics）は本番だけなので、そのときだけ許可する。
  */
-export function buildCsp(authDomain: string, region: string): string {
+export function buildCsp(authDomain: string, region: string, analytics = false): string {
+  const beacon = analytics ? ' https://static.cloudflareinsights.com/beacon.min.js' : '';
+  const report = analytics ? ' https://cloudflareinsights.com/cdn-cgi/rum' : '';
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com",
+    `script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com${beacon}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://i.ytimg.com https://*.googleusercontent.com",
     "font-src 'self'",
-    `connect-src 'self' https://${authDomain} https://cognito-idp.${region}.amazonaws.com`,
+    `connect-src 'self' https://${authDomain} https://cognito-idp.${region}.amazonaws.com${report}`,
     'frame-src https://www.youtube.com https://www.youtube-nocookie.com',
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -116,7 +119,7 @@ function handler(event) {
     // 関数はオリジンが 400 以上を返したときは動かないので、404 ページなどには CSP が付かない
     const headers = cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS;
     const extraHeaders: Record<string, string> = {
-      'content-security-policy': buildCsp(props.authDomain, this.region),
+      'content-security-policy': buildCsp(props.authDomain, this.region, isProd),
       ...(props.searchable ? {} : { 'x-robots-tag': 'noindex' }),
     };
     const addHeaders = new cloudfront.Function(this, 'HeadersFunction', {
