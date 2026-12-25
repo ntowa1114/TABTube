@@ -257,7 +257,7 @@ describe('ApiStack', () => {
 describe('WebStack', () => {
   const t = template('tabtube-dev-web');
 
-  it('検索結果に出すのは、本番の独自ドメインだけ', () => {
+  it('検索結果に出すのは本番の独自ドメインだけ、アクセス解析は本番だけ', () => {
     /** 応答時の関数を実際に動かして、付いたヘッダーを返す */
     const headers = (tpl: Template, host: string) => {
       const code = Object.values(tpl.findResources('AWS::CloudFront::Function'))
@@ -278,6 +278,9 @@ describe('WebStack', () => {
     expect(headers(released, 'x.cloudfront.net')['x-robots-tag']?.value).toBe('noindex');
     expect(headers(prod(), 'tab-tube.com')['x-robots-tag']?.value).toBe('noindex');
     expect(headers(t, 'x.cloudfront.net')['x-robots-tag']?.value).toBe('noindex');
+    const csp = (tpl: Template) => headers(tpl, 'tab-tube.com')['content-security-policy']?.value;
+    expect(csp(released)).toContain('cloudflareinsights.com');
+    expect(csp(t)).not.toContain('cloudflareinsights.com');
   });
 
   it('定額プランで使えない、自分で作るヘッダー・キャッシュの設定を使わない（#56）', () => {
