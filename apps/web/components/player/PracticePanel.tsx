@@ -42,7 +42,9 @@ interface PracticePanelProps {
 
 /**
  * 動画の真下の操作パネル。PC は再生・ゲージ・A-B を1枚にまとめる。
- * スマホは操作ボタンとゲージを分けて、ボタンだけを動画と一緒に上へ固定する。
+ * スマホは再生と速度のボタンだけを動画と一緒に上へ固定し、A-B から下は動画の裏へ流す。
+ * 固定する部分は、下を流れる中身と見分けられるように背景・下線・影を変える。
+ * 動画（z-10）を隠さないよう、ここの重なり順は必ず動画より下にする。
  */
 export function PracticePanel({ loops, onSetPoint, onSaveDraft }: PracticePanelProps) {
   const desktop = useIsDesktop();
@@ -50,7 +52,7 @@ export function PracticePanel({ loops, onSetPoint, onSaveDraft }: PracticePanelP
     <div className="contents lg:@container lg:block lg:rounded-control lg:border lg:border-border lg:bg-bg lg:px-4 lg:py-3">
       <section
         aria-label={t.controls}
-        className="z-10 order-2 border-b border-border bg-bg px-3 py-2 phone-landscape:col-start-2 tall:sticky tall:top-[calc(100vw*9/16)] lg:z-auto lg:border-0 lg:p-0"
+        className="z-5 order-2 border-b border-border bg-bg px-3 py-2 phone-landscape:col-start-2 tall:sticky tall:top-[calc(100vw*9/16)] tall:border-b-2 tall:bg-surface tall:shadow-overlay lg:z-auto lg:border-0 lg:p-0"
       >
         {desktop ? (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @min-[660px]:grid @min-[660px]:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
@@ -65,15 +67,22 @@ export function PracticePanel({ loops, onSetPoint, onSaveDraft }: PracticePanelP
               <Clock />
             </div>
             <SpeedGroup />
-            <div role="group" aria-label={t.ab} className="flex items-center gap-1.5">
-              <PointTime point="a" labelled />
-              <PointTime point="b" labelled />
-              <LoopSwitch />
-              <ClearButton />
-            </div>
           </div>
         )}
       </section>
+
+      {!desktop && (
+        <div
+          role="group"
+          aria-label={t.ab}
+          className="order-2 flex items-center gap-1.5 border-b border-border bg-bg px-3 py-2 phone-landscape:col-start-2"
+        >
+          <PointTime point="a" labelled />
+          <PointTime point="b" labelled />
+          <LoopSwitch />
+          <ClearButton />
+        </div>
+      )}
 
       <section
         aria-label={t.timeline}

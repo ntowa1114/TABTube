@@ -211,6 +211,43 @@ test('ログインせずに保存すると、ログインを案内する', async
   expect(api.sent).toEqual([]);
 });
 
+// 634px は iPhone の Safari でバーが出ているときの高さ。500px は操作ボタンを固定しない低い画面
+for (const height of [634, 740, 500]) {
+  test(`スマホでスクロールしても、動画が操作ボタンに隠れない（高さ${height}px）`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'スマホの配置だけの確認');
+    await page.setViewportSize({ width: 393, height });
+    await openPlayer(page);
+    const video = page.locator('iframe');
+    const play = page.getByRole('button', { name: '再生', exact: true });
+    const max = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(max).toBeGreaterThan(200);
+    for (let y = 0; y <= max; y += 40) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      // 動画の上から下まで、手前にほかのものが重なっていない
+      const covered = await video.evaluate((el) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return [0.02, 0.25, 0.5, 0.75, 0.98]
+          .map((r) => top + height * r)
+          .filter((py) => py >= 0 && document.elementFromPoint(left + width / 2, py) !== el);
+      });
+      expect(covered, `スクロール ${y}px`).toEqual([]);
+    }
+    const box = (await video.boundingBox())!;
+    expect(box.y).toBeCloseTo(0, 0);
+    // 固定する高さでは、再生ボタンが動画のすぐ下に残る
+    if (height >= 560) {
+      const button = (await play.boundingBox())!;
+      expect(button.y).toBeGreaterThanOrEqual(box.y + box.height);
+      expect(button.y).toBeLessThan(box.y + box.height + 20);
+    }
+  });
+}
+
 for (const [path, content] of [
   ['/', 'article'],
   ['/home/', 'article'],

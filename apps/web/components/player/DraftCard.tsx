@@ -174,4 +174,4 @@ export function DraftCard(props: DraftCardProps) {
 
 // スマホでは動画と操作ボタンが上に固定されているので、その下に見えるようにする
 const boxClass =
-  'tall:scroll-mt-[calc(100vw*9/16+196px)] mx-3 mt-3 shrink-0 rounded-control border border-dashed border-accent bg-accent-subtle/50 p-3';
+  'tall:scroll-mt-[calc(100vw*9/16+140px)] mx-3 mt-3 shrink-0 rounded-control border border-dashed border-accent bg-accent-subtle/50 p-3';
