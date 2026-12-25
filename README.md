@@ -37,7 +37,9 @@
 ## 主な機能
 
 ### 1. 練習プレイヤー
-<img width="1914" height="909" alt="スクリーンショット 2026-12-25 225118" src="https://github.com/user-attachments/assets/6e150824-cf77-448f-92ee-435d348b279f" />
+
+<img width="1000" height="476" alt="再生" src="https://github.com/user-attachments/assets/6013f7e1-e71d-4705-933a-dd33980be808" />
+
 
 通常のYouTubeページと同じく再生・停止・スキップなどができ、そのうえで楽器練習に特化した機能が詰まっています。
 
@@ -60,6 +62,8 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 #### 速度・プリロール・チューナー
 
 <!-- TODO: G3 速度の選択肢を変える、チューナーを開く -->
+<img width="433" height="201" alt="image" src="https://github.com/user-attachments/assets/60ac8460-77e8-4082-bc53-8d44733d3ac5" />
+<img width="1155" height="563" alt="image" src="https://github.com/user-attachments/assets/f57be105-242a-4143-98eb-e39e4b539966" />
 
 - 速度の選択肢は 0.25〜2× の範囲で、0.05 刻みで自分で決められます（初期値は 0.25, 0.5, 0.75, 0.85, 0.9, 0.95, 1, 1.25, 1.5）
 - ループの頭の少し前から再生するプリロール
@@ -67,7 +71,8 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 - キーボードショートカット
 
 ### 2. 曲を探す
-<img width="1916" height="910" alt="検索" src="https://github.com/user-attachments/assets/29839a35-8a1f-4e90-9ebd-8d854ae46e15" />
+
+<img width="1000" height="478" alt="検索" src="https://github.com/user-attachments/assets/109e2c42-73c5-4949-8e9c-681df29f838b" />
 
 <!-- TODO: G4 検索窓で曲を探し楽器で絞り込む -->
 
@@ -76,6 +81,7 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 ### 3. 動画を登録する
 
 <!-- TODO: G5 ライブラリにない曲 → YouTube 検索 → 自動入力 → 登録 -->
+<img width="988" height="433" alt="image" src="https://github.com/user-attachments/assets/44e68b55-b7b7-4b40-b49a-d93f5acba061" />
 
 ライブラリに見つからなければ、同じ検索窓から YouTube を検索し、選んだ動画をそのまま登録できます。TAB 譜動画によくあるタイトルの形式（`【TAB譜】曲名/アーティスト【ギター】` など）から、曲名・アーティスト・楽器を自動で入力します。登録は Google ログインが必要です。
 
@@ -84,12 +90,15 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 ### 4. プレイリストと連続再生
 
 <!-- TODO: G6 プレイリストから連続再生 -->
+<img width="996" height="597" alt="image" src="https://github.com/user-attachments/assets/b83387d1-8f04-4314-9f8a-61ae264578b8" />
+
 
 ライブの曲目などをプレイリストにまとめ、順番に練習できます。連続再生は最初はオフで、オンにしても動画が画面に半分以上見えているときだけ次の曲へ進みます（YouTube の規約に合わせています）。リンクで共有したり、共有されたリストを自分用に複製したりできます。
 
-### 5. その他
+### 5. その他<img width="1000" height="476" alt="再生" src="https://github.com/user-attachments/assets/492116c6-cfd0-4b96-9bd9-862bd57dbcb1" />
+<img width="1000" height="476" alt="再生" src="https://github.com/user-attachments/assets/20f785cb-f70d-4729-b75c-5960cd8d4b39" />
 
-<!-- TODO: G7 スマホのプレイヤー（操作が動画の直下に残る） -->
+
 
 - お気に入り、再生履歴（前回の位置から再開）、自分が登録した動画の一覧
 - 設定の保存（ゲストはブラウザ、ログイン中はアカウントにも保存）
