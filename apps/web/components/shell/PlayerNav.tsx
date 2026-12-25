@@ -77,11 +77,11 @@ export function PlayerSidebar({ pathname }: { pathname: string }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hide();
         }}
         className={cx(
-          'hidden shrink-0 overflow-x-clip *:transition-[translate] *:ease-standard lg:flex',
-          // 出すときは150ms、引っ込めるときは100msで動かす
+          'hidden shrink-0 overflow-x-clip *:transition-[translate] *:duration-150 lg:flex',
+          // 出し入れとも150ms。引っ込めるときは ease-standard を逆向きにし、出すときの逆再生に見せる
           open
-            ? 'w-60 *:translate-x-0 *:duration-150'
-            : 'invisible w-0 transition-[width,visibility] delay-100 duration-0 *:-translate-x-full *:duration-100',
+            ? 'w-60 *:translate-x-0 *:ease-standard'
+            : 'invisible w-0 transition-[width,visibility] delay-150 duration-0 *:-translate-x-full *:ease-[cubic-bezier(0.8,0,0.8,0.2)]',
         )}
       >
         <Sidebar pathname={pathname} compact />
