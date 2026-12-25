@@ -257,7 +257,7 @@ describe('ApiStack', () => {
 describe('WebStack', () => {
   const t = template('tabtube-dev-web');
 
-  it('リリースするまでは、検索結果に出さない', () => {
+  it('リリースするまでは検索結果に出さず、アクセス解析は本番だけにする', () => {
     const code = (tpl: Template) =>
       JSON.stringify(
         Object.values(tpl.findResources('AWS::CloudFront::Function')).map(
@@ -269,6 +269,9 @@ describe('WebStack', () => {
     expect(code(t)).toContain('x-robots-tag');
     expect(code(prod())).toContain('x-robots-tag');
     expect(code(prod({ 'searchable:prod': true }))).not.toContain('x-robots-tag');
+    // アクセス解析への通信は、本番だけ許可する
+    expect(code(prod())).toContain('cloudflareinsights.com');
+    expect(code(t)).not.toContain('cloudflareinsights.com');
   });
 
   it('定額プランで使えない、自分で作るヘッダー・キャッシュの設定を使わない（#56）', () => {

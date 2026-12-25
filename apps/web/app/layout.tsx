@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import appleIcon from '@/assets/brand/apple-icon.png';
 import icon from '@/assets/brand/icon.svg';
+import { Analytics } from '@/components/Analytics';
 import { InlineScript } from '@/components/InlineScript';
 import { Providers } from '@/components/Providers';
 import { AppShell } from '@/components/shell/AppShell';
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>
+        <Analytics />
       </body>
     </html>
   );
