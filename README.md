@@ -37,6 +37,7 @@
 ## 主な機能
 
 ### 1. 練習プレイヤー
+<img width="1914" height="909" alt="スクリーンショット 2026-12-25 225118" src="https://github.com/user-attachments/assets/6e150824-cf77-448f-92ee-435d348b279f" />
 
 通常のYouTubeページと同じく再生・停止・スキップなどができ、そのうえで楽器練習に特化した機能が詰まっています。
 
@@ -66,6 +67,7 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 - キーボードショートカット
 
 ### 2. 曲を探す
+<img width="1916" height="910" alt="検索" src="https://github.com/user-attachments/assets/29839a35-8a1f-4e90-9ebd-8d854ae46e15" />
 
 <!-- TODO: G4 検索窓で曲を探し楽器で絞り込む -->
 
