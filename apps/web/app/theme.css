@@ -8,8 +8,9 @@
 
 /* 横向きのスマホ。プレイヤーで左右に並べる */
 @custom-variant phone-landscape (@media (max-width: 1023px) and (max-height: 540px) and (orientation: landscape));
-/* 縦長の画面。動画の下に操作バーを固定しても、一覧を見る余地がある */
-@custom-variant tall (@media (max-width: 1023px) and (min-height: 640px) and (orientation: portrait));
+/* 縦長の画面。動画の下に再生と速度のボタンを固定しても、一覧を見る余地がある。
+   iPhone の Safari はバーが出ていると 634px ほどになるので、それより低くしておく */
+@custom-variant tall (@media (max-width: 1023px) and (min-height: 560px) and (orientation: portrait));
 
 /* ---- ライト（初期値） ---- */
 :root {

@@ -325,7 +325,7 @@ function Practice({ active, target }: { active: boolean; target: PlayerTarget })
         }}
       />
 
-      {/* スマホでは contents にして、操作ボタンを動画と一緒に上へ固定する */}
+      {/* スマホでは contents にして、再生と速度のボタンを動画と一緒に上へ固定する */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
         <div
           ref={videoRef}
