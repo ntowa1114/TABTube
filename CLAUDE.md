@@ -6,6 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - ユーザーへの回答、コードの解説、修正内容の説明はすべて日本語で行うこと。
 - 日本語で親しみやすく、かつプロフェッショナルなトーンで回答すること。
 
+## Writing
+
+README・`docs/`・`decide_docs/`・PR の説明などは次の決まりで書く。読む人の負担を減らすため。
+
+- 読点（「、」）は1文に2つまで。3つ以上になるときは文を分けるか、並列の区切りを「・」にする
+- 文頭の接続詞（「また」「さらに」「したがって」など）はなるべく使わない
+- 助詞（「〜は」「〜が」「〜を」）の直後に読点を打たない
+- 意味や主語を読み違えそうなときは例外として読点を打ってよい
+
+README 以外の既存の文書は内容を直すときに合わせて直す。
+
 ## Project
 
 TABTube — YouTube上のギター/ベースTAB譜動画を検索・再生し、区間ループなどで練習するアプリ。AWS サーバーレス（CloudFront＋S3＋API Gateway＋Lambda＋DynamoDB＋Cognito）で動いている。検索結果に出すのは本番の独自ドメイン（tab-tube.com）だけ（`decide_docs/90-open-decisions.md` の A-18）。
