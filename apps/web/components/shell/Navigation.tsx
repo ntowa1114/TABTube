@@ -36,16 +36,10 @@ function useTabs(pathname: string) {
 }
 
 /** PC（1024px 以上）の左側のナビゲーション */
-export function Sidebar({ pathname, compact }: { pathname: string; compact?: boolean }) {
+export function Sidebar({ pathname }: { pathname: string }) {
   const tabs = useTabs(pathname);
   return (
-    <div
-      className={cx(
-        'sticky hidden w-60 shrink-0 flex-col self-start border-r border-border bg-bg px-4 py-4 lg:flex',
-        // プレイヤーのヘッダーは 48px
-        compact ? 'top-12 h-[calc(100dvh-48px)]' : 'top-15 h-[calc(100dvh-60px)]',
-      )}
-    >
+    <div className="sticky top-15 hidden h-[calc(100dvh-60px)] w-60 shrink-0 flex-col self-start border-r border-border bg-bg px-4 py-4 lg:flex">
       <nav aria-label={copy.nav.label} className="flex flex-col gap-1">
         {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
           <Link
@@ -69,6 +63,37 @@ export function Sidebar({ pathname, compact }: { pathname: string; compact?: boo
         <LegalLinks className="flex-col border-t border-border px-3 pt-3" />
       </div>
     </div>
+  );
+}
+
+/**
+ * PC のプレイヤーで、左の余白に浮かべる細いメニュー。ボタン以外は半透明にする。
+ * 影は動画にかかるので付けない。狭い画面（iPad の横向きなど）ではアイコンだけにする
+ */
+export function SlimNav({ pathname }: { pathname: string }) {
+  const tabs = useTabs(pathname);
+  return (
+    <nav
+      aria-label={copy.nav.label}
+      className="flex w-14 flex-col gap-1 rounded-control border border-border/60 bg-surface/50 py-1 backdrop-blur-sm max-[1100px]:w-11"
+    >
+      {tabs.map(({ id, href, label, icon: Icon, current, onClick }) => (
+        <Link
+          key={id}
+          href={href}
+          onClick={onClick}
+          aria-current={current ? 'page' : undefined}
+          title={label}
+          className={cx(
+            'relative flex h-13 flex-col items-center justify-center gap-1 rounded-control text-[10px] whitespace-nowrap -outline-offset-2',
+            current ? 'bg-accent-subtle font-bold text-accent' : 'bg-bg text-fg hover:bg-surface',
+          )}
+        >
+          <Icon size={20} aria-hidden />
+          <span className="max-[1100px]:sr-only">{label}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 
