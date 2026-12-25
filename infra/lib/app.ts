@@ -109,7 +109,7 @@ export function buildApp(options: BuildAppOptions = {}): App {
     // 独自ドメイン。cdk.json の context の "domain:{stage}"（name と hostedZoneId）
     domain: app.node.tryGetContext(`domain:${stage}`) as
       { name: string; hostedZoneId: string } | undefined,
-    // リリースするときに、cdk.json の context へ "searchable:prod": true を足す
+    // cdk.json の context の "searchable:{stage}"。true でも、検索に出すのは独自ドメインだけ
     searchable: app.node.tryGetContext(`searchable:${stage}`) === true,
     webOutDir: options.webOutDir,
     adminPath:

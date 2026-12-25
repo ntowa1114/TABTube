@@ -5,7 +5,7 @@ import { LegalLinks } from '@/components/shell/LegalLinks';
 import { copy } from '@/lib/copy';
 import { Me } from './Me';
 
-export const metadata: Metadata = { title: copy.nav.me };
+export const metadata: Metadata = { title: copy.nav.me, robots: { index: false } };
 
 export default function MePage() {
   return (
