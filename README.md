@@ -77,6 +77,8 @@ A-B 区間を決めた回数（1〜5回）くり返すたびに、速度を1段�
 
 ライブラリに見つからなければ、同じ検索窓から YouTube を検索し、選んだ動画をそのまま登録できます。TAB 譜動画によくあるタイトルの形式（`【TAB譜】曲名/アーティスト【ギター】` など）から、曲名・アーティスト・楽器を自動で入力します。登録は Google ログインが必要です。
 
+利用者が登録しなくても、決めておいたチャンネルの新しい TAB 譜動画を毎日自動で取り込みます（[仕組み](#新着動画の自動取り込み)）。
+
 ### 4. プレイリストと連続再生
 
 <!-- TODO: G6 プレイリストから連続再生 -->
@@ -132,9 +134,12 @@ flowchart LR
   ddb -- "Streams" --> catalog[Lambda<br/>カタログ生成]
   sched[EventBridge Scheduler] --> catalog
   sched --> refresh[Lambda<br/>YouTube 情報の再取得]
+  sched --> ingest[Lambda<br/>新着動画の取り込み]
   catalog --> s3cat
   refresh --> ddb
   refresh --> yt
+  ingest --> ddb
+  ingest --> yt
 ```
 
 - ページと検索用のカタログは CloudFront から返るので、閲覧に Lambda の起動待ちは発生しない。Lambda が動くのは、主にログイン後の操作と YouTube の検索・登録
@@ -148,7 +153,7 @@ flowchart LR
 | DB | DynamoDB（シングルテーブル） | RDS for PostgreSQL、Aurora Serverless v2 | 常時稼働で停止がなく、無料枠に収まる。Aurora はゼロまで縮むと再開待ちが出る（[ADR 0002](docs/adr/0002-dynamodb-single-table.md)） |
 | 検索 | カタログ JSON の配信 ＋ 端末側の検索 | OpenSearch Serverless | 数千件規模なら全件を配って手元で探すのが速く、無料 |
 | 認証 | Cognito（Google ログイン） | Auth.js、Supabase Auth | 1万 MAU まで無料。API Gateway の JWT 認証とそのままつながる |
-| 定期処理 | EventBridge Scheduler ＋ Lambda | GitHub Actions の cron | YouTube 情報の再取得を AWS の中で完結させる |
+| 定期処理 | EventBridge Scheduler ＋ Lambda | GitHub Actions の cron | YouTube 情報の再取得と新着動画の取り込みを AWS の中で完結させる |
 | IaC | AWS CDK（TypeScript） | Terraform、SAM | アプリと同じ言語で書け、型とテストが効く |
 | CI/CD | GitHub Actions（OIDC） | CodePipeline | アクセスキーを保存せずにデプロイできる |
 
@@ -161,7 +166,7 @@ flowchart LR
 | `DataStack` | DynamoDB テーブル（PITR 有効、Streams）、カタログ用 S3 |
 | `AuthStack` | Cognito ユーザープール、Google IdP、マネージドログイン（認可コード＋PKCE） |
 | `ApiStack` | HTTP API、JWT オーソライザー、API の Lambda、スロットリング |
-| `JobsStack` | カタログ生成と YouTube 情報の再取得の Lambda、スケジュール |
+| `JobsStack` | カタログ生成、YouTube 情報の再取得、新着動画の取り込みの Lambda、スケジュール |
 | `WebStack` | Web 用 S3（OAC）、CloudFront、CloudFront Functions、WAF、独自ドメイン |
 | `OpsStack` | CloudWatch アラーム（Lambda のエラー、API の 5xx）、SNS の通知 |
 | `AccountStack` | GitHub Actions 用の OIDC とデプロイ用ロール、AWS Budgets |
@@ -183,6 +188,9 @@ DynamoDB のテーブルは1つで、`PK`（データの大きなまとまり・
 | プレイリスト（本人の一覧） | `USER#{sub}` | `PL#{playlistId}` |
 | プレイリスト（本体・曲） | `PL#{playlistId}` | `META` / `ITEM#{itemId}` |
 | 通報 | `REPORT#{youtubeId}` | `BY#{sub}` / `SUMMARY` |
+| 取り込むチャンネル | `CHANNEL#{channelId}` | `META` |
+| 取り込みの待ち行列（チャンネルごと） | `INGESTQ#{channelId}` | `{公開日時}#{youtubeId}` |
+| 取り込みの要確認・前回の状態 | `INGEST#REVIEW` / `INGEST#STATE` | `VIDEO#{youtubeId}` / `META` |
 | YouTube 検索のキャッシュ・回数 | `YTQ#…` / `USER#{sub}` | `RESULT` / `QUOTA#{日付}`（TTL で消す） |
 
 旧構成から変えた主な点です。
@@ -204,6 +212,17 @@ DynamoDB のテーブルは1つで、`PK`（データの大きなまとまり・
 3. ブラウザは `manifest.json`（60秒キャッシュ）を読み、カタログ本体（1年キャッシュ。内容が変わればファイル名が変わる）を取得して、手元で検索します
 
 検索語と曲名は、`packages/shared` の同じ `normalize()`（NFKC → 小文字 → カタカナをひらがなに → 空白・記号を除く）で正規化して比べます。並び順は「曲名の前方一致 → アーティストの前方一致 → 部分一致」です。
+
+#### 新着動画の自動取り込み
+
+管理画面で登録したチャンネルから、毎朝6時（日本時間）に TAB 譜動画を取り込みます。
+
+1. チャンネルのアップロード一覧を `playlistItems.list`（50件で1ユニット）で読みます。2回目からは前回より新しい分だけを読みます。1回100ユニットかかる `search.list` は使いません
+2. 見つけた動画を、DynamoDB のチャンネルごとの待ち行列に入れます
+3. チャンネルを順番に回して1本ずつ取り出し、1日30本まで登録します。同じチャンネルは続けて登録しないので、新着が1つのチャンネルで埋まりません
+4. 曲名や楽器がタイトルからわからない動画とショートは登録せず、管理画面の「要確認」に回します
+
+書き込みは DynamoDB の上限に収まる速さに抑えています。判断の詳細は [ADR 0004](docs/adr/0004-channel-ingest.md) にあります。
 
 #### 認証
 
