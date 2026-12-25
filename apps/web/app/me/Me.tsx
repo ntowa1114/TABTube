@@ -10,10 +10,11 @@ import { cx } from '@/lib/cx';
 import { Favorites, HistoryList, Uploads } from './MyVideos';
 import { Playlists } from './Playlists';
 
+/** 最初は再生履歴（続きから練習しやすいように） */
 const TABS = [
+  { id: 'history', Content: HistoryList },
   { id: 'favorites', Content: Favorites },
   { id: 'playlists', Content: Playlists },
-  { id: 'history', Content: HistoryList },
   { id: 'uploads', Content: Uploads },
 ] as const;
 
@@ -53,7 +54,7 @@ export function Me() {
         {TABS.map(({ id }) => (
           <Link
             key={id}
-            href={id === 'favorites' ? '/me/' : `/me/?tab=${id}`}
+            href={id === TABS[0].id ? '/me/' : `/me/?tab=${id}`}
             replace
             scroll={false}
             aria-current={id === current ? 'page' : undefined}

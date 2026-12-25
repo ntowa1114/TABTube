@@ -40,7 +40,7 @@ export const copy = {
     updated: (date: string) => `最終更新日：${date}`,
   },
   top: {
-    heading: ['弾きたい曲を、', '今日弾けるように。'],
+    heading: ['弾きたい曲を', '今日弾けるように。'],
     introTitle: 'TABTubeの使い方',
     introPlay: '使い方動画を再生',
     note: 'ログインなしで検索・練習できます',
@@ -139,7 +139,7 @@ export const copy = {
   },
   library: {
     homeDescription: '弾きたい曲を見つけて、前回の続きから。',
-    searchDescription: 'ライブラリから、弾きたい曲のTAB譜を探します。',
+    searchDescription: 'ライブラリから弾きたい曲のTAB譜を探します。',
     latest: '新着',
     popular: '人気',
     continue: '続きから練習',
@@ -451,7 +451,10 @@ export const copy = {
     autoplay: '連続再生',
     autoplayHint: '曲が終わったら、次の曲へ進んで再生する',
     emptyTitle: '練習する動画を選んでください',
-    emptyBody: '検索で曲を探すか、最近の動画を開けます。',
+    emptyBody: '検索で曲を探す/最近練習した曲から動画を開く',
+    recentTitle: '最近練習した曲',
+    favoritesTitle: 'お気に入り',
+    playlistsTitle: 'プレイリスト',
     open: '開く',
     unavailableTitle: 'この動画は再生できません',
     unavailableBody:

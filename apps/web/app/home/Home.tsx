@@ -79,7 +79,7 @@ function ContinueSection({ library }: { library: Library | undefined }) {
         title={copy.library.continue}
         more={
           status === 'signedIn' && video
-            ? { href: '/me/?tab=history', label: copy.library.recentVideos }
+            ? { href: '/me/', label: copy.library.recentVideos }
             : undefined
         }
       />

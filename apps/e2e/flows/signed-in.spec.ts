@@ -129,3 +129,55 @@ test('ログイン中は、アカウントの設定を端末に写し、変え�
     .poll(() => api.sent.filter((s) => s.key === 'PUT /me/settings').map((s) => s.body))
     .toContainEqual({ settings: { 'tabtube.speeds.v1': '0.5,0.8,1' } });
 });
+
+test('動画を開いていないプレイヤーに、最近練習した曲・お気に入り・プレイリストを出す', async ({
+  page,
+  api,
+}) => {
+  api.on('GET /me/history', () => ({
+    items: [
+      {
+        youtubeId: 'e2evideo002',
+        instrument: 'bass',
+        openedAt: '2026-12-24T00:00:00.000Z',
+        positionSec: 30,
+      },
+    ],
+  }));
+  api.on('GET /me/favorites', () => ({ youtubeIds: [VIDEO] }));
+  api.on('GET /me/playlists', () => ({
+    items: [
+      {
+        id: '01ARZ3NDEKTSV4RRFFQ69G5FPL',
+        name: '練習リスト',
+        visibility: 'private',
+        itemCount: 2,
+        firstYoutubeId: VIDEO,
+        createdAt: '2026-12-24T00:00:00.000Z',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+      },
+    ],
+  }));
+  await page.goto('/watch/');
+  const main = page.getByRole('main');
+  await expect(main.getByText('検索で曲を探す/最近練習した曲から動画を開く')).toBeVisible();
+  await expect(main.getByRole('heading', { name: '最近練習した曲' })).toBeVisible();
+  await expect(main.getByRole('link', { name: '開く：やってみよう' })).toHaveAttribute(
+    'href',
+    /v=e2evideo002.*i=bass.*t=30/,
+  );
+  await expect(main.getByRole('heading', { name: 'お気に入り' })).toBeVisible();
+  await expect(main.getByRole('link', { name: '開く：ともに' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'プレイリスト' })).toBeVisible();
+  await main.getByRole('link', { name: '開く：練習リスト' }).click();
+  await expect(page).toHaveURL(/\/playlist\/\?id=01ARZ3NDEKTSV4RRFFQ69G5FPL/);
+});
+
+test('マイページは再生履歴から開き、タブは 再生履歴→お気に入り→プレイリスト→登録した動画', async ({
+  page,
+}) => {
+  await page.goto('/me/');
+  const tabs = page.getByRole('navigation', { name: 'マイページの区分' }).getByRole('link');
+  await expect(tabs).toHaveText(['再生履歴', 'お気に入り', 'プレイリスト', '登録した動画']);
+  await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
+});
