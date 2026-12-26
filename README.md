@@ -1,5 +1,7 @@
 # TABTube
 
+<a href="https://tab-tube.com"><img src="docs/images/thumbnail.png" width="100%" alt="TABTube：YouTube のギター・ベース TAB 譜動画で練習できるアプリ。曲の検索・A-B ループ・段階的テンポアップ・プレイリスト"></a>
+
 **YouTube のギター・ベースの TAB 譜動画で、区間ループと段階的テンポアップを使って練習できる Web アプリ**
 
 サービス URL：https://tab-tube.com
