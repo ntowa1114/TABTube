@@ -2,8 +2,8 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { SITE_HOST } from '@/lib/site';
 
-const HOST = 'tab-tube.com';
 /** サイトの番号。公開ページに載る値なので、秘密ではない */
 const TOKEN = '07fcab34ab1341e2a83021aa98a2b440';
 
@@ -16,7 +16,7 @@ const TOKEN = '07fcab34ab1341e2a83021aa98a2b440';
 export function Analytics() {
   const callback = usePathname().startsWith('/auth/');
   useEffect(() => {
-    if (location.hostname !== HOST || callback) return;
+    if (location.hostname !== SITE_HOST || callback) return;
     if (document.querySelector('script[data-cf-beacon]')) return;
     const script = document.createElement('script');
     script.type = 'module';
