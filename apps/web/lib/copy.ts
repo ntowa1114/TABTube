@@ -13,6 +13,7 @@ export const copy = {
     skip: '本文へ移動',
   },
   titles: {
+    top: 'TABTube | ギター・ベースの TAB 譜動画で練習',
     artist: 'アーティスト',
     playlist: 'プレイリスト',
     settings: '設定',

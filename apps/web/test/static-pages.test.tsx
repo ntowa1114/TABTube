@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import ErrorPage from '@/app/error';
 import PrivacyPage from '@/app/privacy/page';
 import robots from '@/app/robots';
+import sitemap from '@/app/sitemap';
 import TermsPage from '@/app/terms/page';
 
 afterEach(() => vi.restoreAllMocks());
@@ -16,6 +17,13 @@ it('robots.txt は、AIの収集ボットだけを断り、検索エンジンは
     disallow: '/',
   });
   expect(others).toEqual({ userAgent: '*', disallow: '/api/' });
+});
+
+it('サイトマップは、本番のドメインの検索に出すページだけを載せる', () => {
+  const urls = sitemap().map((entry) => entry.url);
+  expect(urls).toContain('https://tab-tube.com/');
+  expect(urls.filter((url) => /\/(me|playlist|auth|watch)\//.test(url))).toEqual([]);
+  expect(robots().sitemap).toBe('https://tab-tube.com/sitemap.xml');
 });
 
 describe('規約とポリシー', () => {

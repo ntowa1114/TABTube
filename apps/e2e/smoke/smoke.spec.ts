@@ -33,13 +33,14 @@ test('規約類を開ける', async ({ page }) => {
   }
 });
 
-test('robots.txt があり、ないページは 404、ログインが必要な API は 401', async ({
+test('robots.txt とサイトマップがあり、ないページは 404、ログインが必要な API は 401', async ({
   page,
   request,
 }) => {
   // 検索結果に出すのは tab-tube.com だけ。ここで開く CloudFront の URL は、prod でも出さない
   expect((await request.get('/')).headers()['x-robots-tag']).toBe('noindex');
   expect(await (await request.get('/robots.txt')).text()).toContain('GPTBot');
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('https://tab-tube.com/');
   expect((await page.goto('/nai-page/'))?.status()).toBe(404);
   await expect(page.getByText('ページが見つかりません')).toBeVisible();
   expect((await request.get('/api/v1/me')).status()).toBe(401);

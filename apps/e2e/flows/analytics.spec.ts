@@ -31,7 +31,8 @@ test('アクセス解析は、本番のドメインで1回だけ読み込む', a
   await expect(page).toHaveURL(/\/watch\/\?v=/);
   await expect(page.locator('script[data-cf-beacon]')).toHaveCount(1);
   expect(loaded).toHaveLength(1);
-  // 残っている読み込みを待ってから閉じる
+  // 新しい読み込みを止め、残りを待ってから閉じる
+  await page.goto('about:blank');
   await page.unrouteAll({ behavior: 'wait' });
 });
 
