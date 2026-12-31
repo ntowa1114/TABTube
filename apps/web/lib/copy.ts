@@ -343,6 +343,8 @@ export const copy = {
     video: 'YouTube 動画',
     instrument: '楽器の切り替え',
     menu: '動画のメニュー',
+    enlarge: '動画を大きく表示',
+    shrink: '動画を元の大きさに戻す',
     openYouTube: 'YouTubeで開く',
     favorite: 'お気に入り',
     controls: '再生の操作',

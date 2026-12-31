@@ -9,6 +9,8 @@ import {
   Heart,
   Keyboard,
   ListPlus,
+  Maximize2,
+  Minimize2,
   Pencil,
   Plus,
 } from 'lucide-react';
@@ -23,7 +25,9 @@ import { cx } from '@/lib/cx';
 import { INSTRUMENT_VIEW } from '@/lib/instruments';
 import { artistHref } from '@/lib/links';
 import { player } from '@/lib/player/controller';
+import { largeVideoSetting } from '@/lib/player/large';
 import { playerUi } from '@/lib/player/ui';
+import { useStoredValue } from '@/lib/stored-value';
 import { useIsDesktop } from '@/lib/use-url';
 
 interface InfoCardProps {
@@ -52,6 +56,7 @@ export function InfoCard({
   const menuRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<'instrument' | 'menu' | null>(null);
   const desktop = useIsDesktop();
+  const large = useStoredValue(largeVideoSetting) === 'on';
   const layout =
     'flex items-center gap-x-4 gap-y-3 max-lg:flex-wrap max-lg:border-b max-lg:border-border max-lg:bg-bg max-lg:px-4 max-lg:py-3 lg:h-12';
 
@@ -82,6 +87,14 @@ export function InfoCard({
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
+        <IconButton
+          icon={large ? Minimize2 : Maximize2}
+          size={44}
+          label={large ? copy.player.shrink : copy.player.enlarge}
+          aria-pressed={large}
+          className="max-lg:hidden"
+          onClick={() => largeVideoSetting.set(large ? 'off' : 'on')}
+        />
         <button
           ref={instrumentRef}
           type="button"
