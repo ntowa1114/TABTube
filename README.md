@@ -32,8 +32,8 @@
 
 ## 説明動画
 
-[紹介動画](https://youtu.be/wUkti1p-Ahg)
-<img width="640" height="360" alt="TABTube_thumbnail" src="https://github.com/user-attachments/assets/258e6759-59ee-43f9-ad41-bb3a506d7755" />
+画像をクリックすると遷移します
+[<img width="640" height="360" alt="TABTube_thumbnail" src="https://github.com/user-attachments/assets/258e6759-59ee-43f9-ad41-bb3a506d7755" />](https://youtu.be/wUkti1p-Ahg)
 
 
 ## 主な機能
