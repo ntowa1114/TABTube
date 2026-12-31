@@ -8,7 +8,9 @@ import { Button, buttonClass } from '@/components/ui/Button';
 import { copy } from '@/lib/copy';
 import { cx } from '@/lib/cx';
 import { player, usePlayer } from '@/lib/player/controller';
+import { largeVideoSetting } from '@/lib/player/large';
 import { prefersReducedMotion, takeLaunch } from '@/lib/player/launch';
+import { useStoredValue } from '@/lib/stored-value';
 
 /** 動画。規約により、再生できる間はこの上に何も重ねない */
 export function VideoArea({ youtubeId, onReport }: { youtubeId: string; onReport: () => void }) {
@@ -18,6 +20,7 @@ export function VideoArea({ youtubeId, onReport }: { youtubeId: string; onReport
   const status = usePlayer((s) => (s.youtubeId === youtubeId ? s.status : 'loading'));
   const failed = status === 'unavailable' || status === 'offline';
   const ready = status === 'ready';
+  const large = useStoredValue(largeVideoSetting) === 'on';
 
   useEffect(() => (hostRef.current ? player.attach(hostRef.current) : undefined), []);
 
@@ -43,7 +46,11 @@ export function VideoArea({ youtubeId, onReport }: { youtubeId: string; onReport
   return (
     <div
       ref={boxRef}
-      className="relative mx-auto aspect-video w-full overflow-hidden bg-video-bg lg:max-w-[max(356px,calc((100dvh-366px)*16/9))] lg:rounded-control"
+      className={cx(
+        'relative mx-auto aspect-video w-full overflow-hidden bg-video-bg lg:rounded-control',
+        // 高さの上限で縦に収める。大きく表示のときは外し、左の列の幅いっぱいまで広げる
+        !large && 'lg:max-w-[max(356px,calc((100dvh-366px)*16/9))]',
+      )}
     >
       {/* iframe は React の外で差し込む。この中には何も描かない */}
       <div
